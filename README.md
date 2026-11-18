@@ -119,6 +119,8 @@ It is enforced server-side on both `/api/auth/register` and `/api/auth/login`; t
 | GET    | `/api/auth/me`           | Current user                                 |
 | POST   | `/api/auth/verify`       | `{ code }` — confirm the emailed one-time code |
 | POST   | `/api/auth/resend-code`  | Issue a new one-time code                    |
+| GET    | `/api/profile`           | Upcoming events you're going to, and your buddies |
+| PUT    | `/api/profile`           | `{ firstName, year, program }` — update your profile |
 | GET    | `/api/clubs`             | All clubs with active/inactive status (login required) |
 | GET    | `/api/clubs/:id`         | Full club profile (login required)           |
 | GET    | `/api/events`            | Upcoming on-campus events with building coordinates (`?days=60`) |

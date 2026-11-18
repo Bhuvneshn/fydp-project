@@ -6,6 +6,7 @@ import { PostgresSessionStore } from './sessionStore.js';
 import { clubsRouter } from './clubs/routes.js';
 import { eventsRouter } from './events/routes.js';
 import { teamsRouter } from './athletics/teams.js';
+import { profileRouter } from './profile.js';
 
 const app = express();
 const port = Number(process.env.PORT ?? 3000);
@@ -42,6 +43,7 @@ app.use('/api/auth', authRouter);
 app.use('/api/clubs', clubsRouter);
 app.use('/api/events', eventsRouter);
 app.use('/api/teams', teamsRouter);
+app.use('/api/profile', profileRouter);
 
 // API errors are JSON, never the SPA's HTML or an HTML stack trace, so the client can show them.
 app.use('/api', (req, res) => res.status(404).json({ error: 'Not found.' }));
