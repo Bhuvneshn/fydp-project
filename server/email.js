@@ -2,19 +2,31 @@ import crypto from 'node:crypto';
 import bcrypt from 'bcryptjs';
 import { db, lockUser } from './db.js';
 
-// One-time verification codes sent during registration.
-//
-// SCAFFOLDING: codes are generated, stored (hashed) and checked, but
-// sendVerificationEmail() only logs to the console. To go live:
-//   1. Pick a provider (SES, Resend, SendGrid, or SMTP via nodemailer).
-//   2. Implement sendVerificationEmail() below.
-//   3. Set REQUIRE_EMAIL_VERIFICATION=true so unverified users can't log in.
+// One-time verification codes sent during registration, emailed with Resend (resend.com).
+// Without RESEND_API_KEY the code is printed to the server console instead, which is enough
+// for local development.
 
 const CODE_TTL_MS = 10 * 60 * 1000;
+const RESEND_AFTER_MS = 60 * 1000;
 export const MAX_ATTEMPTS = 5;
+
+const { RESEND_API_KEY } = process.env;
+const EMAIL_FROM = process.env.EMAIL_FROM || 'UWClubs <onboarding@resend.dev>';
 
 export const requireEmailVerification =
   process.env.REQUIRE_EMAIL_VERIFICATION === 'true';
+
+if (requireEmailVerification && !RESEND_API_KEY) {
+  throw new Error('REQUIRE_EMAIL_VERIFICATION needs RESEND_API_KEY, or nobody could receive a code.');
+}
+
+// Thrown when a code can't be issued; status is the HTTP status to answer with.
+export class CodeError extends Error {
+  constructor(message, status) {
+    super(message);
+    this.status = status;
+  }
+}
 
 function generateCode() {
   return crypto.randomInt(0, 1_000_000).toString().padStart(6, '0');
@@ -26,13 +38,25 @@ export async function issueVerificationCode(user) {
 
   await db.transaction(async () => {
     await lockUser(user.id);
+    // Codes cost an email each, so a new one can only be asked for once a minute.
+    const last = await db.prepare('SELECT expires_at FROM verification_codes WHERE user_id = ?').get(user.id);
+    if (last && Date.now() < last.expires_at - CODE_TTL_MS + RESEND_AFTER_MS) {
+      throw new CodeError('Wait a minute before asking for another code.', 429);
+    }
     await db.prepare('DELETE FROM verification_codes WHERE user_id = ?').run(user.id);
     await db.prepare(
       'INSERT INTO verification_codes (user_id, code_hash, expires_at) VALUES (?, ?, ?)'
     ).run(user.id, codeHash, Date.now() + CODE_TTL_MS);
   });
 
-  await sendVerificationEmail(user.email, code);
+  try {
+    await sendVerificationEmail(user.email, code);
+  } catch (err) {
+    // A code that never arrived shouldn't hold up asking for another.
+    await db.prepare('DELETE FROM verification_codes WHERE user_id = ?').run(user.id);
+    console.error(`Verification email to ${user.email} failed:`, err.message);
+    throw new CodeError("We couldn't send the email. Try again in a moment.", 502);
+  }
 }
 
 // Returns null on success, or an error message.
@@ -59,7 +83,21 @@ export async function checkVerificationCode(userId, code) {
   return null;
 }
 
-// TODO: replace with a real email provider.
 async function sendVerificationEmail(to, code) {
-  console.log(`[email stub] Verification code for ${to}: ${code}`);
+  if (!RESEND_API_KEY) {
+    console.log(`[email] Verification code for ${to}: ${code}`);
+    return;
+  }
+  const res = await fetch('https://api.resend.com/emails', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${RESEND_API_KEY}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      from: EMAIL_FROM,
+      to: [to],
+      subject: `${code} is your UWClubs code`,
+      text: `Your UWClubs verification code is ${code}.\n\nIt expires in 10 minutes. If you didn't sign up for UWClubs, you can ignore this email.`,
+      html: `<p>Your UWClubs verification code is</p><p style="font-size:28px;font-weight:700;letter-spacing:4px">${code}</p><p>It expires in 10 minutes. If you didn't sign up for UWClubs, you can ignore this email.</p>`,
+    }),
+  });
+  if (!res.ok) throw new Error(`Resend answered ${res.status}: ${await res.text()}`);
 }

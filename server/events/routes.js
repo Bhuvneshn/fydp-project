@@ -1,12 +1,12 @@
 import { randomBytes } from 'node:crypto';
 import { Router } from 'express';
 import { db, lockUser } from '../db.js';
-import { requireAuth } from '../auth.js';
+import { requireVerified } from '../auth.js';
 import { HOSTED_CATEGORIES, MAX_UPCOMING_HOSTED, validateHostedEvent } from './hosted.js';
 import { buddyState, optIn, optOut } from './buddies.js';
 
 export const eventsRouter = Router();
-eventsRouter.use(requireAuth);
+eventsRouter.use(requireVerified);
 
 export const SOURCE_LABELS = {
   wusa: 'WUSA',

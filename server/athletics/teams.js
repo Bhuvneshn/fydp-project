@@ -1,11 +1,11 @@
 // Intramural team finder: teams looking for players, and players looking for teams.
 import { Router } from 'express';
 import { db, lockUser, toId } from '../db.js';
-import { requireAuth } from '../auth.js';
+import { requireVerified } from '../auth.js';
 import { DIVISIONS, INTRAMURAL_SPORTS, SKILL_LEVELS } from './intramurals.js';
 
 export const teamsRouter = Router();
-teamsRouter.use(requireAuth);
+teamsRouter.use(requireVerified);
 
 const MAX_OPEN_POSTS = 5;
 const SPORT_NAMES = new Set(INTRAMURAL_SPORTS.map((s) => s.name));
