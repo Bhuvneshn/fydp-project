@@ -14,6 +14,7 @@ const Events = lazy(() => import('./pages/Events.jsx'));
 const EventDetail = lazy(() => import('./pages/EventDetail.jsx'));
 const HostEvent = lazy(() => import('./pages/HostEvent.jsx'));
 import Intramurals from './pages/Intramurals.jsx';
+import Profile from './pages/Profile.jsx';
 
 const HOME = '/events';
 
@@ -61,6 +62,7 @@ export default function App() {
         <Route path="/events/new" element={<Suspense fallback={null}><HostEvent /></Suspense>} />
         <Route path="/events/:id" element={<Suspense fallback={null}><EventDetail /></Suspense>} />
         <Route path="/intramurals" element={<Intramurals />} />
+        <Route path="/profile" element={<Profile />} />
         {/* Varsity games now live on the events map's Athletics layer. */}
         <Route path="/athletics/*" element={<Navigate to="/intramurals" replace />} />
       </Route>

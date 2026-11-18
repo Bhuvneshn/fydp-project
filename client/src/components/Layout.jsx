@@ -112,11 +112,12 @@ function AccountMenu() {
         aria-haspopup="true"
         onClick={() => setOpen((v) => !v)}
       >
-        {user.email.slice(0, 1).toUpperCase()}
+        {(user.firstName ?? user.email).slice(0, 1).toUpperCase()}
       </button>
       {open && (
         <div className="account-menu">
           <p className="account-email">{user.email}</p>
+          <Link to="/profile" className="btn btn-secondary btn-block" onClick={() => setOpen(false)}>Your profile</Link>
           <button type="button" className="btn btn-secondary btn-block" onClick={logout}>Log out</button>
         </div>
       )}

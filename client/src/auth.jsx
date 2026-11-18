@@ -9,8 +9,8 @@ const AuthContext = createContext(null);
 // says (logged in, logged out, or broken), the cache follows within a few seconds, so it can't
 // keep you stuck after a database switch, a secret change or a server error.
 // Bump the version whenever the shape of /me changes; older caches are then ignored.
-const CACHE_KEY = 'fydp.session.v2';
-const OLD_CACHE_KEYS = ['fydp.session'];
+const CACHE_KEY = 'fydp.session.v3';
+const OLD_CACHE_KEYS = ['fydp.session', 'fydp.session.v2'];
 const RETRY_MS = [500, 1000, 2000, 4000];
 
 const isValidSession = (s) => s?.user?.id != null && typeof s.user.email === 'string';
@@ -100,6 +100,10 @@ export function AuthProvider({ children }) {
     },
     async verify(code) {
       const { user } = await api('/verify', { code });
+      setSession((s) => ({ ...s, user }));
+    },
+    // After the profile changes, so the header and Home show the new name straight away.
+    setUser(user) {
       setSession((s) => ({ ...s, user }));
     },
     async logout() {
