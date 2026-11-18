@@ -1,9 +1,9 @@
 import { Router } from 'express';
 import { db, toId } from '../db.js';
-import { requireAuth } from '../auth.js';
+import { requireVerified } from '../auth.js';
 
 export const clubsRouter = Router();
-clubsRouter.use(requireAuth);
+clubsRouter.use(requireVerified);
 
 function toClub(row, { full = false } = {}) {
   const club = {
