@@ -13,9 +13,21 @@ export default function Profile() {
   const [saved, setSaved] = useState(false);
   const [busy, setBusy] = useState(false);
 
+  const [blocked, setBlocked] = useState([]);
+
   useEffect(() => {
     request('/api/profile').then(setData).catch((err) => setError(err.message));
+    request('/api/blocks').then((d) => setBlocked(d.blocked)).catch((err) => setError(err.message));
   }, []);
+
+  async function unblock(id) {
+    try {
+      await send(`/api/blocks/${id}`, 'DELETE');
+      setBlocked((list) => list.filter((b) => b.id !== id));
+    } catch (err) {
+      setError(err.message);
+    }
+  }
 
   async function save(e) {
     e.preventDefault();
@@ -105,6 +117,20 @@ export default function Profile() {
                 </li>
               ))}
             </ul>
+          )}
+
+          {blocked.length > 0 && (
+            <>
+              <h2 className="section-label">Blocked</h2>
+              <ul className="profile-list">
+                {blocked.map((b) => (
+                  <li key={b.id} className="profile-item">
+                    <span><strong>{b.name ?? b.handle}</strong><span className="muted">Won't be paired with you</span></span>
+                    <button type="button" className="link-btn" onClick={() => unblock(b.id)}>Unblock</button>
+                  </li>
+                ))}
+              </ul>
+            </>
           )}
         </aside>
       </div>

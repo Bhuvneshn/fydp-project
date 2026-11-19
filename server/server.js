@@ -7,6 +7,7 @@ import { clubsRouter } from './clubs/routes.js';
 import { eventsRouter } from './events/routes.js';
 import { teamsRouter } from './athletics/teams.js';
 import { profileRouter } from './profile.js';
+import { moderationRouter } from './moderation.js';
 
 const app = express();
 const port = Number(process.env.PORT ?? 3000);
@@ -44,6 +45,7 @@ app.use('/api/clubs', clubsRouter);
 app.use('/api/events', eventsRouter);
 app.use('/api/teams', teamsRouter);
 app.use('/api/profile', profileRouter);
+app.use('/api', moderationRouter);
 
 // API errors are JSON, never the SPA's HTML or an HTML stack trace, so the client can show them.
 app.use('/api', (req, res) => res.status(404).json({ error: 'Not found.' }));
