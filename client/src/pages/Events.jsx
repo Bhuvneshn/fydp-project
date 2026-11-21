@@ -27,8 +27,9 @@ function distanceKm(a, b) {
   return 12742 * Math.asin(Math.sqrt(h));
 }
 
-function matches(event, { when, hidden, q }, now) {
+function matches(event, { when, hidden, q, going }, now) {
   if (hidden.includes(event.layer)) return false;
+  if (going && !event.going) return false;
   if (when === 'today' && eventStatus(event, now) === 'upcoming') return false;
   if (when === 'week' && new Date(event.startAt) - now > 7 * 864e5) return false;
   const needle = q.trim().toLowerCase();
@@ -105,6 +106,7 @@ export default function Events() {
     when: params.get('when') ?? 'all',
     hidden: params.getAll('hide'),
     q: params.get('q') ?? '',
+    going: params.get('going') === '1',
   };
 
   useEffect(() => {
@@ -118,6 +120,7 @@ export default function Events() {
     for (const e of events) counts[e.layer] = (counts[e.layer] ?? 0) + 1;
     return counts;
   }, [events]);
+  const goingCount = events.filter((e) => e.going).length;
   const visible = events.filter((e) => matches(e, filters, now));
   const groups = buildingGroups(visible);
   const selectedGroup = groups.find((g) => g.key === selected);
@@ -208,6 +211,15 @@ export default function Events() {
               {w.label}
             </button>
           ))}
+          <button
+            type="button"
+            className="chip"
+            aria-pressed={filters.going}
+            onClick={() => setParam('going', filters.going ? '' : '1')}
+          >
+            Going
+            <span className="count">{goingCount}</span>
+          </button>
         </div>
         <div className="chip-row" role="group" aria-label="Map layers">
           {LAYERS.map((l) => {
@@ -264,7 +276,9 @@ export default function Events() {
           {data && events.length === 0 && (
             <p className="empty">No events yet. Host one to get things started.</p>
           )}
-          {data && events.length > 0 && rows.length === 0 && <p className="empty">No events match these filters.</p>}
+          {data && events.length > 0 && rows.length === 0 && (
+            <p className="empty">{filters.going && goingCount === 0 ? "You haven't joined any upcoming events yet." : 'No events match these filters.'}</p>
+          )}
           {days.map((d) => (
             <section key={d.key} className="day-group" aria-label={d.label}>
               <h2 className={d.lead ? 'day-heading lead' : 'day-heading'}>
