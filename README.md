@@ -133,6 +133,7 @@ It is enforced server-side on both `/api/auth/register` and `/api/auth/login`; t
 | POST   | `/api/events`            | Host a student-run event                     |
 | DELETE | `/api/events/:id`        | Host: cancel event                           |
 | POST/DELETE | `/api/events/:id/rsvp` | Join / leave an event                     |
+| POST/DELETE | `/api/events/:id/save` | Save an event for later / unsave it       |
 | GET    | `/api/teams`             | Open team-finder posts (`?kind=team\|player&sport=`) |
 | GET    | `/api/teams/mine`        | My posts (with requests) and my requests     |
 | POST   | `/api/teams`             | Create a post                                |
