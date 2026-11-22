@@ -100,6 +100,25 @@ export default function Profile() {
             </ul>
           )}
 
+          {data?.saved.length > 0 && (
+            <>
+              <h2 className="section-label">Saved for later</h2>
+              <ul className="profile-list">
+                {data.saved.map((e) => (
+                  <li key={e.id}>
+                    <Link to={`/events/${encodeURIComponent(e.id)}`} className="profile-item">
+                      <DateBlock date={e.startAt} size="sm" tone={e.layer} />
+                      <span>
+                        <strong>{e.title}</strong>
+                        <span className="muted">{formatCardWhen(e)}</span>
+                      </span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+
           <h2 className="section-label">Your buddies</h2>
           {!data ? null : data.buddies.length === 0 ? (
             <p className="panel tinted muted">When you're paired with someone for an event, they'll show up here.</p>

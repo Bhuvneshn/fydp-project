@@ -590,3 +590,6 @@ a.profile-item:hover { border-color: var(--ink); }
 .report-row.done { opacity: 0.6; }
 .report-main { display: flex; flex-direction: column; gap: 4px; min-width: 0; font-size: 0.875rem; overflow-wrap: anywhere; }
 .report-details { white-space: pre-wrap; }
+
+/* Saved events */
+.toolbar-actions { display: flex; gap: 8px; }
