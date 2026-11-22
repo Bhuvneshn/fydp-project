@@ -251,8 +251,11 @@ code { padding: 1px 6px; font-size: 0.88em; background: var(--surface); border-r
   .site-nav { order: 3; flex-basis: 100%; margin: 0 -10px; }
 }
 @media (max-width: 420px) {
-  .header-actions .btn-pill span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
-  .header-actions .btn-pill { width: 44px; padding: 0; }
+  .header-actions .host-btn span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .header-actions .host-btn { width: 44px; padding: 0; }
+  .site-header-inner { padding: 10px 16px; column-gap: 12px; }
+  .header-actions { gap: 6px; }
+  .header-actions .feedback-btn { padding: 0 12px; }
 }
 .page { max-width: 1200px; margin: 0 auto; padding: 32px 20px 72px; box-sizing: border-box; }
 
@@ -593,3 +596,16 @@ a.profile-item:hover { border-color: var(--ink); }
 
 /* Saved events */
 .toolbar-actions { display: flex; gap: 8px; }
+
+/* Bottom tab bar on phones, in place of the header links */
+.tab-bar { display: none; }
+@media (max-width: 760px) {
+  .site-nav { display: none; }
+  .tab-bar {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; display: flex; justify-content: space-around;
+    padding: 6px 4px calc(6px + env(safe-area-inset-bottom)); background: var(--bg); border-top: 1px solid var(--line);
+  }
+  .tab { flex: 1 1 0; display: flex; flex-direction: column; align-items: center; gap: 2px; min-height: 48px; justify-content: center; font-size: 0.7rem; font-weight: 600; text-decoration: none; color: var(--muted); }
+  .tab.active { color: var(--ink); font-weight: 700; }
+  .page { padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
+}
