@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link, NavLink, Outlet } from 'react-router';
+import { Link, NavLink, Outlet, useLocation } from 'react-router';
 import { useAuth } from '../auth.jsx';
 import { useTheme } from '../theme.jsx';
-import { MoonIcon, PlusIcon, SunIcon } from './Icons.jsx';
+import { BallIcon, CalendarIcon, HomeIcon, MoonIcon, PlusIcon, ShieldIcon, SunIcon, UserIcon } from './Icons.jsx';
 
 // Sections with their own colour show it on the active link.
 const LINKS = [
@@ -11,6 +11,18 @@ const LINKS = [
   { to: '/intramurals', label: 'Intramurals', tone: 'athletics' },
   { to: '/clubs', label: 'Clubs', tone: 'clubs' },
 ];
+
+// On phones these replace the header links, as a bar along the bottom of the screen.
+const TABS = [
+  { to: '/dashboard', label: 'Home', Icon: HomeIcon },
+  { to: '/events', label: 'Events', Icon: CalendarIcon, end: true },
+  { to: '/intramurals', label: 'Intramurals', Icon: BallIcon },
+  { to: '/clubs', label: 'Clubs', Icon: ShieldIcon },
+  { to: '/profile', label: 'Me', Icon: UserIcon },
+];
+
+// Event pages and the hosting form have their own actions at the bottom, so the tab bar steps aside.
+const FULL_SCREEN = /^\/events\/.+/;
 
 export function ThemeToggle() {
   const { theme, toggle } = useTheme();
@@ -57,7 +69,7 @@ function FeedbackButton() {
     <div className="account" ref={ref}>
       <button
         type="button"
-        className="btn btn-secondary btn-pill"
+        className="btn btn-secondary btn-pill feedback-btn"
         aria-expanded={open}
         aria-haspopup="dialog"
         onClick={() => setOpen((v) => !v)}
@@ -127,6 +139,7 @@ function AccountMenu() {
 }
 
 export default function Layout() {
+  const { pathname } = useLocation();
   return (
     <>
       <header className="site-header">
@@ -140,7 +153,7 @@ export default function Layout() {
           <div className="header-actions">
             <ThemeToggle />
             <FeedbackButton />
-            <Link to="/events/new" className="btn btn-primary btn-pill">
+            <Link to="/events/new" className="btn btn-primary btn-pill host-btn">
               <PlusIcon size={16} />
               <span>Host event</span>
             </Link>
@@ -151,6 +164,16 @@ export default function Layout() {
       <main id="main" className="page">
         <Outlet />
       </main>
+      {!FULL_SCREEN.test(pathname) && (
+        <nav className="tab-bar" aria-label="Main">
+          {TABS.map(({ to, label, Icon, end }) => (
+            <NavLink key={to} to={to} end={end} className="tab">
+              <Icon size={22} />
+              <span>{label}</span>
+            </NavLink>
+          ))}
+        </nav>
+      )}
     </>
   );
 }
