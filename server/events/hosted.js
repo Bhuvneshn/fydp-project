@@ -2,7 +2,10 @@
 import { db } from '../db.js';
 import { torontoToUtc } from './time.js';
 
-export const HOSTED_CATEGORIES = ['Study session', 'Social', 'Sports & games', 'Food', 'Arts & culture', 'Tech', 'Other'];
+export const HOSTED_CATEGORIES = ['Study session', 'Coffee', 'Meal', 'Sport', 'Games', 'Other'];
+// Group size includes the host.
+export const MIN_GROUP = 2;
+export const MAX_GROUP = 30;
 export const MAX_UPCOMING_HOSTED = 10;
 const MAX_DAYS_AHEAD = 180;
 const MAX_LENGTH_MS = 12 * 60 * 60 * 1000;
@@ -45,10 +48,15 @@ export async function validateHostedEvent(body, now = new Date()) {
     if (!location) return [null, 'Choose a building, or say where it is.'];
   }
 
-  let capacity = null;
-  if (body.capacity !== '' && body.capacity != null) {
-    capacity = Number.parseInt(body.capacity, 10);
-    if (!Number.isInteger(capacity) || capacity < 2 || capacity > 500) return [null, 'Capacity must be between 2 and 500.'];
+  const capacity = Number(body.groupSize);
+  if (!Number.isInteger(capacity) || capacity < MIN_GROUP || capacity > MAX_GROUP) {
+    return [null, `Group size must be between ${MIN_GROUP} and ${MAX_GROUP}.`];
+  }
+
+  // Course code for study sessions, like "CS 135".
+  let course = null;
+  if (body.category === 'Study session') {
+    course = cleanText(body.course, 20)?.toUpperCase().replace(/^([A-Z]+)\s*(\d)/, '$1 $2') ?? null;
   }
 
   return [
@@ -61,6 +69,8 @@ export async function validateHostedEvent(body, now = new Date()) {
       building_code: buildingCode,
       location,
       capacity,
+      extra: JSON.stringify(course ? { course } : {}),
+      first_years_only: body.firstYearsOnly === true || body.firstYearsOnly === 'true' ? 1 : 0,
     },
     null,
   ];

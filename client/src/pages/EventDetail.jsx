@@ -47,6 +47,8 @@ export default function EventDetail() {
           {status === 'today' && <span className="tag">Today</span>}
           <span className="tag">From {source}</span>
           {event.categories.map((c) => <span key={c} className="tag">{c}</span>)}
+          {event.extra.course && <span className="tag">{event.extra.course}</span>}
+          {event.firstYearsOnly && <span className="tag student">First-years only</span>}
         </div>
         <h1>{event.title}</h1>
         {(event.host || event.organizer) && (
@@ -334,6 +336,7 @@ function BuddyCard({ event, onChange }) {
 // Join / leave / cancel, inside the date card.
 function Rsvp({ event, onChange }) {
   const navigate = useNavigate();
+  const { user } = useAuth();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const ended = new Date(event.endAt ?? event.startAt) < new Date();
@@ -386,6 +389,10 @@ function Rsvp({ event, onChange }) {
         <p className="muted center">This event has ended.</p>
       ) : full ? (
         <button type="button" className="btn btn-secondary btn-lg btn-block" disabled>Full</button>
+      ) : event.firstYearsOnly && user.year !== 1 ? (
+        <p className="muted center small">
+          This one's for first-years only. If you're a first-year, <Link to="/profile">add your year</Link> to join.
+        </p>
       ) : (
         <button type="button" className="btn btn-primary btn-lg btn-block" disabled={busy} onClick={() => act('POST')}>Join</button>
       )}
