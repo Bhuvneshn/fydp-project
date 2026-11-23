@@ -16,6 +16,7 @@ const HostEvent = lazy(() => import('./pages/HostEvent.jsx'));
 import Intramurals from './pages/Intramurals.jsx';
 import Profile from './pages/Profile.jsx';
 import Reports from './pages/Reports.jsx';
+import Interests from './pages/Interests.jsx';
 
 const HOME = '/events';
 
@@ -27,7 +28,10 @@ function Guard({ need, children }) {
   if (need === 'guest') return user ? <Navigate to={HOME} replace /> : children;
   if (!user) return <Navigate to="/login" replace />;
   if (need === 'unverified') return needsVerification ? children : <Navigate to={HOME} replace />;
-  return needsVerification ? <Navigate to="/verify" replace /> : children;
+  if (needsVerification) return <Navigate to="/verify" replace />;
+  // New students pick interests (or skip) before anything else.
+  if (need === 'user' && user.interests == null) return <Navigate to="/interests" replace />;
+  return children;
 }
 
 const centered = (page) => <AuthLayout>{page}</AuthLayout>;
@@ -55,6 +59,7 @@ export default function App() {
       <Route path="/login" element={<Guard need="guest">{centered(<Login />)}</Guard>} />
       <Route path="/register" element={<Guard need="guest">{centered(<Register />)}</Guard>} />
       <Route path="/verify" element={<Guard need="unverified">{centered(<Verify />)}</Guard>} />
+      <Route path="/interests" element={<Guard need="interests">{centered(<Interests />)}</Guard>} />
       <Route element={<Guard need="user"><Layout /></Guard>}>
         <Route path="/dashboard" element={<Dashboard />} />
         <Route path="/clubs" element={<Clubs />} />

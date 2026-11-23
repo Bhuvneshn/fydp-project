@@ -25,6 +25,7 @@ export function publicUser(user) {
     firstName: user.first_name,
     year: user.year,
     program: user.program,
+    interests: user.interests == null ? null : JSON.parse(user.interests),
     isAdmin: isAdmin(user.email),
   };
 }
