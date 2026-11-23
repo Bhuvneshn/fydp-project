@@ -609,3 +609,9 @@ a.profile-item:hover { border-color: var(--ink); }
   .tab.active { color: var(--ink); font-weight: 700; }
   .page { padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
 }
+
+/* Hosting: group size and first-years only */
+.host-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 16px; }
+.stepper { display: flex; align-items: center; gap: 12px; }
+.stepper .btn-icon { font-size: 1.25rem; font-weight: 600; }
+.stepper output { min-width: 2ch; text-align: center; font-size: 1.1rem; font-weight: 700; color: var(--ink); }
