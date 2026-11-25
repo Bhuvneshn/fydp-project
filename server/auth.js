@@ -61,6 +61,11 @@ async function sendCode(user, res) {
   }
 }
 
+// What the sign-up pages need before there's an account.
+authRouter.get('/options', (req, res) => {
+  res.json({ verificationRequired: requireEmailVerification });
+});
+
 authRouter.post('/register', async (req, res) => {
   const email = normalizeEmail(req.body.email);
   const { password } = req.body;
