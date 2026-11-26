@@ -5,7 +5,7 @@ import { useAuth } from '../auth.jsx';
 import { ClubLogo } from '../components/ClubBits.jsx';
 import { clubScore, eventScore, interestMatchers } from '../interests.js';
 import EventCard, { DateBlock, LAYER_LABEL } from '../components/EventCard.jsx';
-import { CheckIcon } from '../components/Icons.jsx';
+import { CheckIcon, SearchIcon } from '../components/Icons.jsx';
 import { dayOfMonth, eventStatus, formatCardWhen, formatLongDate, formatRelativeStart, monthAbbr, weekdayShort } from '../eventTime.js';
 
 const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
@@ -130,6 +130,11 @@ export default function Dashboard() {
           </div>
         )}
       </div>
+
+      <Link to="/search" className="search home-search">
+        <SearchIcon size={20} />
+        <span>Search events, clubs and intramurals</span>
+      </Link>
 
       {spotlight && <Spotlight {...spotlight} now={now} />}
 

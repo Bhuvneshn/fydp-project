@@ -49,6 +49,7 @@ export default function EventDetail() {
           {event.categories.map((c) => <span key={c} className="tag">{c}</span>)}
           {event.extra.course && <span className="tag">{event.extra.course}</span>}
           {event.firstYearsOnly && <span className="tag student">First-years only</span>}
+          {event.beginnerFriendly && <span className="tag">Beginner friendly</span>}
         </div>
         <h1>{event.title}</h1>
         {(event.host || event.organizer) && (

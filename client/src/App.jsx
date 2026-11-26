@@ -17,6 +17,7 @@ import Intramurals from './pages/Intramurals.jsx';
 import Profile from './pages/Profile.jsx';
 import Reports from './pages/Reports.jsx';
 import Interests from './pages/Interests.jsx';
+import Search from './pages/Search.jsx';
 
 const HOME = '/events';
 
@@ -70,6 +71,7 @@ export default function App() {
         <Route path="/intramurals" element={<Intramurals />} />
         <Route path="/profile" element={<Profile />} />
         <Route path="/reports" element={<Reports />} />
+        <Route path="/search" element={<Search />} />
         {/* Varsity games now live on the events map's Athletics layer. */}
         <Route path="/athletics/*" element={<Navigate to="/intramurals" replace />} />
       </Route>
