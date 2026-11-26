@@ -635,3 +635,22 @@ a.profile-item:hover { border-color: var(--ink); }
 .code-boxes { display: flex; gap: 8px; min-width: 0; margin: 0; padding: 0; border: 0; }
 .code-boxes input { flex: 1 1 0; width: 0; min-width: 0; height: 56px; padding: 0; font-size: 1.5rem; font-weight: 700; text-align: center; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 12px; }
 .code-boxes input:focus { border-color: var(--ink); outline: none; box-shadow: 0 0 0 1px var(--ink); }
+
+/* Week view */
+.week-view { display: flex; flex-direction: column; gap: 16px; }
+.week-head { display: flex; align-items: center; gap: 8px; }
+.week-head strong { min-width: 150px; text-align: center; }
+.btn-icon.flip svg { transform: scaleX(-1); }
+.week-strip { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+.week-day { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 4px; font: inherit; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 14px; cursor: pointer; }
+.week-day[aria-pressed="true"] { color: var(--on-primary); background: var(--primary); border-color: var(--primary); }
+.week-day.today:not([aria-pressed="true"]) { border-color: var(--ink); }
+.week-day-name { font-size: 0.75rem; font-weight: 600; opacity: 0.8; }
+.week-day-num { font-size: 1.15rem; font-weight: 700; }
+.week-dots { display: flex; gap: 3px; min-height: 8px; }
+.week-dots .dot.campus { background: var(--campus-dot); }
+.week-dots .dot.athletics { background: var(--ath-dot); }
+.week-dots .dot.student { background: var(--stu-dot); }
+.week-dots .dot.clubs { background: var(--club-dot); }
+.week-dots .dot.going { box-shadow: 0 0 0 2px var(--bg), 0 0 0 3px currentColor; }
+.week-agenda { display: flex; flex-direction: column; gap: 20px; max-width: 760px; }
