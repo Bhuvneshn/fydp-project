@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router';
 import { request } from '../api.js';
 import CampusMap from '../components/CampusMap.jsx';
 import EventCard from '../components/EventCard.jsx';
+import WeekView from '../components/WeekView.jsx';
 import { CloseIcon, LocateIcon, SearchIcon } from '../components/Icons.jsx';
 import { dateKey, eventStatus, formatLongDate } from '../eventTime.js';
 
@@ -27,11 +28,11 @@ function distanceKm(a, b) {
   return 12742 * Math.asin(Math.sqrt(h));
 }
 
-function matches(event, { when, hidden, q, going }, now) {
+function matches(event, { when, hidden, q, going, view }, now) {
   if (hidden.includes(event.layer)) return false;
   if (going && !event.going) return false;
-  if (when === 'today' && eventStatus(event, now) === 'upcoming') return false;
-  if (when === 'week' && new Date(event.startAt) - now > 7 * 864e5) return false;
+  if (view !== 'week' && when === 'today' && eventStatus(event, now) === 'upcoming') return false;
+  if (view !== 'week' && when === 'week' && new Date(event.startAt) - now > 7 * 864e5) return false;
   const needle = q.trim().toLowerCase();
   if (needle && ![event.title, event.organizer, event.host, event.location, ...event.categories].some((s) => s?.toLowerCase().includes(needle))) {
     return false;
@@ -107,6 +108,7 @@ export default function Events() {
     hidden: params.getAll('hide'),
     q: params.get('q') ?? '',
     going: params.get('going') === '1',
+    view: params.get('view') === 'week' ? 'week' : 'map',
   };
 
   useEffect(() => {
@@ -181,6 +183,10 @@ export default function Events() {
           <h1>Events</h1>
           <p>{data ? `${visible.length} upcoming on and around campus` : 'Loading…'}</p>
         </div>
+        <div className="chip-row" role="group" aria-label="View">
+          <button type="button" className="chip" aria-pressed={filters.view === 'map'} onClick={() => setParam('view', '')}>Map</button>
+          <button type="button" className="chip" aria-pressed={filters.view === 'week'} onClick={() => setParam('view', 'week')}>Week</button>
+        </div>
         <button type="button" className="btn btn-secondary btn-pill" aria-pressed={Boolean(userPos)} onClick={locate} disabled={locating}>
           <LocateIcon size={16} />
           {locating ? 'Locating…' : userPos ? 'Sorted by distance' : 'Near me'}
@@ -200,7 +206,7 @@ export default function Events() {
 
       <div className="filter-bar">
         <div className="chip-row" role="group" aria-label="When">
-          {WHEN.map((w) => (
+          {filters.view === 'map' && WHEN.map((w) => (
             <button
               key={w.value}
               type="button"
@@ -244,6 +250,9 @@ export default function Events() {
         </div>
       </div>
 
+      {filters.view === 'week' ? (
+        data && <WeekView events={visible} now={now} />
+      ) : (
       <div className="events-layout">
         <section className="events-map" aria-label="Campus map">
           <CampusMap
@@ -293,6 +302,7 @@ export default function Events() {
           ))}
         </section>
       </div>
+      )}
     </div>
   );
 }
