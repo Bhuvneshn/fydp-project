@@ -1,11 +1,26 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useSearchParams } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
 import { request } from '../api.js';
 import CampusMap from '../components/CampusMap.jsx';
 import EventCard from '../components/EventCard.jsx';
 import WeekView from '../components/WeekView.jsx';
 import { CloseIcon, LocateIcon, SearchIcon } from '../components/Icons.jsx';
 import { dateKey, eventStatus, formatLongDate } from '../eventTime.js';
+
+// Quick toggles, each its own URL parameter.
+const QUICK = [
+  { key: 'beginner', label: 'Beginner friendly', test: (e) => e.beginnerFriendly },
+  { key: 'free', label: 'Free', test: (e) => e.free },
+  { key: 'weeknights', label: 'Weeknights', test: isWeeknight },
+];
+
+// Monday to Thursday, starting at 5 pm or later, in Waterloo time.
+const nightFmt = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Toronto', weekday: 'short', hour: 'numeric', hourCycle: 'h23' });
+function isWeeknight(event) {
+  if (event.allDay) return false;
+  const parts = Object.fromEntries(nightFmt.formatToParts(new Date(event.startAt)).map((p) => [p.type, p.value]));
+  return ['Mon', 'Tue', 'Wed', 'Thu'].includes(parts.weekday) && Number(parts.hour) >= 17;
+}
 
 const WHEN = [
   { value: 'all', label: 'All upcoming' },
@@ -28,8 +43,9 @@ function distanceKm(a, b) {
   return 12742 * Math.asin(Math.sqrt(h));
 }
 
-function matches(event, { when, hidden, q, going, view }, now) {
+function matches(event, { when, hidden, q, going, view, quick }, now) {
   if (hidden.includes(event.layer)) return false;
+  if (QUICK.some((f) => quick.includes(f.key) && !f.test(event))) return false;
   if (going && !event.going) return false;
   if (view !== 'week' && when === 'today' && eventStatus(event, now) === 'upcoming') return false;
   if (view !== 'week' && when === 'week' && new Date(event.startAt) - now > 7 * 864e5) return false;
@@ -109,6 +125,7 @@ export default function Events() {
     q: params.get('q') ?? '',
     going: params.get('going') === '1',
     view: params.get('view') === 'week' ? 'week' : 'map',
+    quick: QUICK.filter((f) => params.get(f.key) === '1').map((f) => f.key),
   };
 
   useEffect(() => {
@@ -193,6 +210,7 @@ export default function Events() {
         </button>
       </div>
 
+      <div className="events-search-row">
       <label className="search events-search">
         <SearchIcon size={20} />
         <span className="sr-only">Search events, clubs and places</span>
@@ -203,6 +221,8 @@ export default function Events() {
           onChange={(e) => setParam('q', e.target.value)}
         />
       </label>
+      <Link to={`/search${filters.q ? `?q=${encodeURIComponent(filters.q)}` : ''}`} className="text-link">Search clubs and intramurals too</Link>
+      </div>
 
       <div className="filter-bar">
         <div className="chip-row" role="group" aria-label="When">
@@ -226,6 +246,16 @@ export default function Events() {
             Going
             <span className="count">{goingCount}</span>
           </button>
+        </div>
+        <div className="chip-row" role="group" aria-label="Quick filters">
+          {QUICK.map((f) => {
+            const on = filters.quick.includes(f.key);
+            return (
+              <button key={f.key} type="button" className="chip" aria-pressed={on} onClick={() => setParam(f.key, on ? '' : '1')}>
+                {f.label}
+              </button>
+            );
+          })}
         </div>
         <div className="chip-row" role="group" aria-label="Map layers">
           {LAYERS.map((l) => {
