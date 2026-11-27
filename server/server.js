@@ -8,6 +8,8 @@ import { eventsRouter } from './events/routes.js';
 import { teamsRouter } from './athletics/teams.js';
 import { profileRouter } from './profile.js';
 import { moderationRouter } from './moderation.js';
+import { emailConfigured } from './email.js';
+import { REMINDER_EVERY_MS, sendReminders } from './events/notify.js';
 
 const app = express();
 const port = Number(process.env.PORT ?? 3000);
@@ -63,3 +65,10 @@ app.get('/{*splat}', (req, res) => res.sendFile(path.join(clientDist, 'index.htm
 app.listen(port, () => {
   console.log(`FYDP site running at http://localhost:${port}`);
 });
+
+// Reminders go out about a day before each event; checked every 15 minutes while emails are on.
+if (emailConfigured) {
+  const remind = () => sendReminders().catch((err) => console.error('Reminders failed:', err.message));
+  remind();
+  setInterval(remind, REMINDER_EVERY_MS).unref();
+}
