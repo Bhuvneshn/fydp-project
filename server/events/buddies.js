@@ -2,9 +2,7 @@
 // first come first served. First-years are only paired with other first-years, so someone new to
 // campus meets someone else who's new. Matched buddies see each other's name, year and email.
 import { db } from '../db.js';
-
-// Suggested meeting time, before the event starts.
-export const MEET_MINUTES_BEFORE = 10;
+import { MEET_MINUTES_BEFORE, notifyPaired } from './notify.js';
 
 const handleOf = (email) => email.split('@')[0];
 
@@ -27,40 +25,46 @@ const setBuddy = db.prepare('UPDATE event_buddies SET buddy_user_id = ? WHERE ev
 const lockEvent = db.prepare('SELECT pg_advisory_xact_lock(hashtext(?))');
 
 // Pairing runs one at a time per event, so two people can't be matched with the same person.
-function inTransaction(eventId, fn) {
-  return db.transaction(async () => {
+// Pairs made along the way are emailed once the transaction has committed.
+async function inTransaction(eventId, fn) {
+  const made = [];
+  await db.transaction(async () => {
     await lockEvent.get(eventId);
-    await fn();
+    await fn(made);
   });
+  for (const [a, b] of made) {
+    notifyPaired(eventId, a, b).catch((err) => console.error(`Pairing email for ${eventId} failed:`, err.message));
+  }
 }
 
 // Pair this (unmatched) user with whoever has been waiting longest, if anyone.
-async function match(eventId, userId) {
+async function match(eventId, userId, made) {
   const other = await nextWaiting.get({ event: eventId, me: userId });
   if (!other) return;
   await setBuddy.run(other.user_id, eventId, userId);
   await setBuddy.run(userId, eventId, other.user_id);
+  made.push([userId, other.user_id]);
 }
 
 // The caller must already be going. Opting in again is a no-op.
 export function optIn(eventId, userId) {
-  return inTransaction(eventId, async () => {
+  return inTransaction(eventId, async (made) => {
     const { changes } = await db
       .prepare('INSERT INTO event_buddies (event_id, user_id) VALUES (?, ?) ON CONFLICT DO NOTHING')
       .run(eventId, userId);
-    if (changes) await match(eventId, userId);
+    if (changes) await match(eventId, userId, made);
   });
 }
 
 // Turning pairing off (or leaving the event) frees your buddy to be matched with someone else.
 export function optOut(eventId, userId) {
-  return inTransaction(eventId, async () => {
+  return inTransaction(eventId, async (made) => {
     const row = await findRow.get(eventId, userId);
     if (!row) return;
     await db.prepare('DELETE FROM event_buddies WHERE event_id = ? AND user_id = ?').run(eventId, userId);
     if (row.buddy_user_id != null) {
       await setBuddy.run(null, eventId, row.buddy_user_id);
-      await match(eventId, row.buddy_user_id);
+      await match(eventId, row.buddy_user_id, made);
     }
   });
 }
@@ -79,14 +83,14 @@ export async function blockBuddy(eventId, userId) {
     .prepare('SELECT event_id FROM event_buddies WHERE user_id = ? AND buddy_user_id = ?')
     .all(userId, blockedId);
   for (const { event_id: id } of shared) {
-    await inTransaction(id, async () => {
+    await inTransaction(id, async (made) => {
       // Someone may have changed the pairing since; only undo it if it's still the two of you.
       const mine = await findRow.get(id, userId);
       if (mine?.buddy_user_id !== blockedId) return;
       await setBuddy.run(null, id, userId);
       await setBuddy.run(null, id, blockedId);
-      await match(id, userId);
-      await match(id, blockedId);
+      await match(id, userId, made);
+      await match(id, blockedId, made);
     });
   }
   return blockedId;

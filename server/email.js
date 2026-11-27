@@ -99,14 +99,19 @@ export async function checkVerificationCode(userId, code) {
 }
 
 async function sendVerificationEmail(to, code) {
-  const message = {
-    from: EMAIL_FROM,
+  await sendEmail({
     to,
     subject: `${code} is your UWClubs code`,
     text: `Your UWClubs verification code is ${code}.\n\nIt expires in 10 minutes. If you didn't sign up for UWClubs, you can ignore this email.`,
     html: `<p>Your UWClubs verification code is</p><p style="font-size:28px;font-weight:700;letter-spacing:4px">${code}</p><p>It expires in 10 minutes. If you didn't sign up for UWClubs, you can ignore this email.</p>`,
-  };
+  });
+}
 
+// Whether emails actually go out. Without it, only verification codes are printed to the console.
+export const emailConfigured = Boolean(smtp || RESEND_API_KEY);
+
+export async function sendEmail({ to, subject, text, html }) {
+  const message = { from: EMAIL_FROM, to, subject, text, html };
   if (smtp) {
     await smtp.sendMail(message);
   } else if (RESEND_API_KEY) {
@@ -117,6 +122,6 @@ async function sendVerificationEmail(to, code) {
     });
     if (!res.ok) throw new Error(`Resend answered ${res.status}: ${await res.text()}`);
   } else {
-    console.log(`[email] Verification code for ${to}: ${code}`);
+    console.log(`[email] To ${to}: ${subject}\n${text}`);
   }
 }
