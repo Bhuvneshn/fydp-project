@@ -39,7 +39,8 @@ export async function fetchUWaterlooEvents({ from, to }) {
       if ((end ?? start).getTime() < fromMs || start.getTime() > toMs) continue;
 
       // Events promoted from a faculty site also appear on the central calendar.
-      const title = String(e.summary ?? '').replace(/\s+/g, ' ').trim();
+      // Titles come HTML-escaped ("Snow Globes &amp; Sandwiches").
+      const title = decodeEntities(String(e.summary ?? '')).replace(/\s+/g, ' ').trim();
       const dedupeKey = `${title.toLowerCase()}|${start.toISOString()}`;
       if (!title || seen.has(dedupeKey)) continue;
       seen.add(dedupeKey);
