@@ -24,7 +24,7 @@ const eventSummary = (row) => ({
   endAt: row.end_at,
   allDay: Boolean(row.all_day),
   location: row.location,
-  layer: SOURCE_LAYERS[row.source] ?? 'campus',
+  layer: row.club_id ? 'clubs' : SOURCE_LAYERS[row.source] ?? 'campus',
 });
 
 profileRouter.get('/', async (req, res) => {

@@ -1,8 +1,9 @@
 import { randomBytes } from 'node:crypto';
 import { Router } from 'express';
-import { db, lockUser } from '../db.js';
+import { db, lockUser, toId } from '../db.js';
 import { requireVerified } from '../auth.js';
 import { HOSTED_CATEGORIES, MAX_GROUP, MAX_UPCOMING_HOSTED, MIN_GROUP, validateHostedEvent } from './hosted.js';
+import { canPost } from '../clubs/posters.js';
 import { buddyState, optIn, optOut } from './buddies.js';
 
 export const eventsRouter = Router();
@@ -30,21 +31,24 @@ const isFree = (row) => row.source === 'student' || /\bfree\b|^\$?0(\.00)?$/i.te
 
 // :me is the signed-in user, for "am I going" and "have I saved it".
 const SELECT = `
-  SELECT e.*, b.name AS building_name, b.lat, b.lng, h.email AS host_email,
+  SELECT e.*, b.name AS building_name, b.lat, b.lng, h.email AS host_email, c.name AS club_name,
          (SELECT COUNT(*) FROM event_rsvps r WHERE r.event_id = e.id) AS going_count,
          EXISTS (SELECT 1 FROM event_rsvps r WHERE r.event_id = e.id AND r.user_id = :me) AS going,
          EXISTS (SELECT 1 FROM saved_events s WHERE s.event_id = e.id AND s.user_id = :me) AS saved
   FROM events e
   LEFT JOIN buildings b ON b.code = e.building_code
   LEFT JOIN users h ON h.id = e.host_user_id
+  LEFT JOIN clubs c ON c.id = e.club_id
 `;
 
 export function toEvent(row, { full = false, userId } = {}) {
   const event = {
     id: row.id,
     source: row.source,
-    sourceLabel: SOURCE_LABELS[row.source] ?? row.source,
-    layer: SOURCE_LAYERS[row.source] ?? 'campus',
+    // Events a club's exec posted are hosted like student-run ones, but belong to the club.
+    sourceLabel: row.club_id ? SOURCE_LABELS.club : SOURCE_LABELS[row.source] ?? row.source,
+    layer: row.club_id ? 'clubs' : SOURCE_LAYERS[row.source] ?? 'campus',
+    club: row.club_id ? { id: row.club_id, name: row.club_name } : null,
     feed: row.feed,
     title: row.title,
     startAt: row.start_at,
@@ -60,7 +64,7 @@ export function toEvent(row, { full = false, userId } = {}) {
     cost: row.cost,
     url: row.url,
     extra: JSON.parse(row.extra),
-    host: row.host_email ? handleOf(row.host_email) : null,
+    host: row.club_id ? null : row.host_email ? handleOf(row.host_email) : null,
     isHost: row.host_user_id != null && row.host_user_id === userId,
     capacity: row.capacity,
     firstYearsOnly: Boolean(row.first_years_only),
@@ -110,6 +114,13 @@ eventsRouter.post('/', async (req, res) => {
   const [values, error] = await validateHostedEvent(req.body);
   if (error) return res.status(400).json({ error });
 
+  // Posting as a club needs the student to be one of its verified execs.
+  let club = null;
+  if (req.body.clubId) {
+    club = await db.prepare('SELECT id, name FROM clubs WHERE id = ?').get(toId(req.body.clubId));
+    if (!club || !(await canPost(club.id, userId))) return res.status(403).json({ error: "You can't post events for that club." });
+  }
+
   const { email } = await db.prepare('SELECT email FROM users WHERE id = ?').get(userId);
   const id = `student:${randomBytes(6).toString('base64url')}`;
   const atLimit = await db.transaction(async () => {
@@ -121,10 +132,17 @@ eventsRouter.post('/', async (req, res) => {
 
     await db.prepare(
       `INSERT INTO events (id, source, title, description, start_at, end_at, location, building_code,
-                           organizer, categories, imported_at, host_user_id, capacity, extra, first_years_only)
+                           organizer, categories, imported_at, host_user_id, capacity, extra, first_years_only, club_id)
        VALUES (:id, 'student', :title, :description, :start_at, :end_at, :location, :building_code,
-               :organizer, :categories, :created_at, :host_user_id, :capacity, :extra, :first_years_only)`
-    ).run({ ...values, id, organizer: handleOf(email), created_at: new Date().toISOString(), host_user_id: userId });
+               :organizer, :categories, :created_at, :host_user_id, :capacity, :extra, :first_years_only, :club_id)`
+    ).run({
+      ...values,
+      id,
+      organizer: club?.name ?? handleOf(email),
+      created_at: new Date().toISOString(),
+      host_user_id: userId,
+      club_id: club?.id ?? null,
+    });
     await db.prepare('INSERT INTO event_rsvps (event_id, user_id) VALUES (?, ?)').run(id, userId);
     return false;
   });

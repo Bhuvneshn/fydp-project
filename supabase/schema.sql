@@ -174,6 +174,24 @@ ALTER TABLE event_rsvps ADD COLUMN IF NOT EXISTS reminded_at TEXT COLLATE "C";
 -- Student-run events only first-years can join (see server/events/hosted.js).
 ALTER TABLE events ADD COLUMN IF NOT EXISTS first_years_only INTEGER NOT NULL DEFAULT 0;
 
+-- Club events posted by verified execs (see server/clubs/posters.js). An exec proves it with a
+-- code sent to the club's contact email on WUSA.
+ALTER TABLE events ADD COLUMN IF NOT EXISTS club_id INTEGER REFERENCES clubs(id) ON DELETE SET NULL;
+CREATE TABLE IF NOT EXISTS club_posters (
+  club_id    INTEGER NOT NULL REFERENCES clubs(id) ON DELETE CASCADE,
+  user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  created_at TEXT COLLATE "C" NOT NULL DEFAULT now_iso(),
+  PRIMARY KEY (club_id, user_id)
+);
+CREATE TABLE IF NOT EXISTS club_poster_codes (
+  club_id    INTEGER NOT NULL REFERENCES clubs(id) ON DELETE CASCADE,
+  user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  code_hash  TEXT    NOT NULL,
+  expires_at BIGINT  NOT NULL, -- ms since epoch
+  attempts   INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (club_id, user_id)
+);
+
 -- Events a student saved for later, without joining (see server/events/routes.js).
 CREATE TABLE IF NOT EXISTS saved_events (
   user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -217,7 +235,7 @@ DECLARE
 BEGIN
   FOREACH t IN ARRAY ARRAY['users', 'verification_codes', 'sessions', 'clubs', 'buildings', 'events',
                            'event_rsvps', 'event_buddies', 'team_posts', 'team_responses', 'user_blocks',
-                           'reports', 'saved_events'] LOOP
+                           'reports', 'saved_events', 'club_posters', 'club_poster_codes'] LOOP
     EXECUTE format('ALTER TABLE %I ENABLE ROW LEVEL SECURITY', t);
     FOR p IN SELECT policyname FROM pg_policies WHERE schemaname = 'public' AND tablename = t LOOP
       EXECUTE format('DROP POLICY %I ON %I', p.policyname, t);
