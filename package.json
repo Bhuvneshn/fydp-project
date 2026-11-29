@@ -1,7 +1,7 @@
 {
   "name": "fydp-project",
   "version": "1.0.0",
-  "main": "server/server.js",
+  "main": "index.js",
   "scripts": {
     "start": "node --env-file-if-exists=.env server/server.js",
     "dev": "concurrently -n server,client -c blue,magenta \"npm:dev:server\" \"npm:dev:client\"",
@@ -21,6 +21,7 @@
   "license": "ISC",
   "description": "",
   "dependencies": {
+    "@vercel/functions": "^3.12.1",
     "bcryptjs": "^3.0.3",
     "express": "^5.3.0",
     "express-session": "^1.19.0",

@@ -46,13 +46,30 @@ Then import the data (clubs, buildings, events, varsity schedule; about 30 secon
 npm run import:all     # = scrape:clubs + import:events
 ```
 
-Re-run `npm run import:events` daily (e.g. cron) to keep events fresh.
+Re-run `npm run import:events` daily (e.g. cron) to keep events fresh. On Vercel this happens on its own (see Hosting).
 
 Open http://localhost:5173. Vite proxies `/api` to the Express server.
 
 All data lives in Postgres. Set `DATABASE_URL` in `.env`, then run `npm run db:setup` to create the tables and add the demo events (`supabase/schema.sql` and `supabase/seed.sql`). It's safe to run again. Only the server talks to the database, so the client needs no Supabase keys.
 
-For production: `npm run build && npm start`, then Express serves the built React app and the API together on http://localhost:3000.
+For production: `npm run build && npm start`, then Express serves the built React app (built into `public/`) and the API together on http://localhost:3000.
+
+## Hosting on Vercel
+
+The repo deploys to Vercel as is. `index.js` hands Vercel the Express app (`server/app.js`), `npm run build` puts the website in `public/`, which Vercel serves from its CDN, and every other path goes to the app. `server/server.js` is only for running a normal server, locally or elsewhere.
+
+Set these in the Vercel project's environment variables:
+
+| Variable | Value |
+|---|---|
+| `DATABASE_URL` | Supabase's **transaction pooler** string (port 6543), not the session pooler |
+| `SESSION_SECRET` | A long random string (`node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`) |
+| `CRON_SECRET` | Another long random string; Vercel sends it with its scheduled calls |
+| `APP_URL` | The site's address, for links in emails |
+| `ADMIN_EMAILS` | The team's emails, for the reports page |
+| `SMTP_USER`, `SMTP_PASS` (or `RESEND_API_KEY`, `EMAIL_FROM`) and `REQUIRE_EMAIL_VERIFICATION` | Once email sending is set up |
+
+`vercel.json` schedules two jobs: importing events at 09:00 UTC and sending reminders at 13:00 UTC (8 am in Waterloo during standard time). On Vercel's free plan cron jobs run once a day, so reminders arrive some time in the 24 hours before an event. Both are at `/api/cron/*` and need `Authorization: Bearer $CRON_SECRET`.
 
 ## Clubs directory
 

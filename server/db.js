@@ -1,5 +1,6 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import pg from 'pg';
+import { attachDatabasePool } from '@vercel/functions';
 
 const url = process.env.DATABASE_URL;
 if (!url) throw new Error('DATABASE_URL must be set. See .env.example.');
@@ -10,13 +11,16 @@ pg.types.setTypeParser(pg.types.builtins.INT8, Number);
 const isLocal = /[@/](localhost|127\.0\.0\.1)[:/]/.test(url);
 const pool = new pg.Pool({
   connectionString: url,
-  max: Number(process.env.DATABASE_POOL_SIZE ?? 5),
+  // Vercel runs many short-lived copies of the app, so each keeps fewer connections open.
+  max: Number(process.env.DATABASE_POOL_SIZE ?? (process.env.VERCEL ? 2 : 5)),
   // Supabase's pooler uses its own certificate chain.
   ssl: isLocal ? false : { rejectUnauthorized: false },
   // Lets the import scripts exit when they finish.
   allowExitOnIdle: true,
 });
 pool.on('error', (err) => console.error('Database connection error:', err.message));
+// On Vercel, closes idle connections before a function is paused. Does nothing elsewhere.
+if (process.env.VERCEL) attachDatabasePool(pool);
 
 // The client for the current transaction, so statements inside one join it automatically.
 const transactions = new AsyncLocalStorage();
