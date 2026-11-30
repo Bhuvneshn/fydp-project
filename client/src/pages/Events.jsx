@@ -5,7 +5,7 @@ import CampusMap from '../components/CampusMap.jsx';
 import EventCard from '../components/EventCard.jsx';
 import WeekView from '../components/WeekView.jsx';
 import { CloseIcon, LocateIcon, SearchIcon } from '../components/Icons.jsx';
-import { dateKey, eventStatus, formatLongDate } from '../eventTime.js';
+import { dateKey, eventStatus, formatLongDate, formatUpdated } from '../eventTime.js';
 
 // Quick toggles, each its own URL parameter.
 const QUICK = [
@@ -198,7 +198,10 @@ export default function Events() {
       <div className="page-head">
         <div>
           <h1>Events</h1>
-          <p>{data ? `${visible.length} upcoming on and around campus` : 'Loading…'}</p>
+          <p>
+            {data ? `${visible.length} upcoming on and around campus` : 'Loading…'}
+            {data?.lastImportedAt && <span className="muted"> · Updated {formatUpdated(data.lastImportedAt, now)}</span>}
+          </p>
         </div>
         <div className="chip-row" role="group" aria-label="View">
           <button type="button" className="chip" aria-pressed={filters.view === 'map'} onClick={() => setParam('view', '')}>Map</button>
