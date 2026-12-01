@@ -1,13 +1,16 @@
 import { randomBytes } from 'node:crypto';
 import { Router } from 'express';
 import { db, lockUser, toId } from '../db.js';
-import { requireVerified } from '../auth.js';
+import { allowGuests, requireVerified } from '../auth.js';
 import { HOSTED_CATEGORIES, MAX_GROUP, MAX_UPCOMING_HOSTED, MIN_GROUP, validateHostedEvent } from './hosted.js';
 import { canPost } from '../clubs/posters.js';
 import { buddyState, optIn, optOut } from './buddies.js';
 
 export const eventsRouter = Router();
-eventsRouter.use(requireVerified);
+// Anyone can browse events. Joining, saving, hosting and pairing need a verified account.
+eventsRouter.use((req, res, next) =>
+  (req.method === 'GET' && req.path !== '/host-options' ? allowGuests : requireVerified)(req, res, next)
+);
 
 export const SOURCE_LABELS = {
   wusa: 'WUSA',
@@ -42,6 +45,8 @@ const SELECT = `
 `;
 
 export function toEvent(row, { full = false, userId } = {}) {
+  // Guests don't see who hosts a student-run event, since that's the host's email handle.
+  const hidden = userId == null && row.source === 'student' && !row.club_id;
   const event = {
     id: row.id,
     source: row.source,
@@ -59,12 +64,12 @@ export function toEvent(row, { full = false, userId } = {}) {
       ? { code: row.building_code, name: row.building_name, lat: row.lat, lng: row.lng }
       : null,
     imageUrl: row.image_url,
-    organizer: row.organizer,
+    organizer: hidden ? 'A UWaterloo student' : row.organizer,
     categories: JSON.parse(row.categories),
     cost: row.cost,
     url: row.url,
     extra: JSON.parse(row.extra),
-    host: row.club_id ? null : row.host_email ? handleOf(row.host_email) : null,
+    host: row.club_id || hidden ? null : row.host_email ? handleOf(row.host_email) : null,
     isHost: row.host_user_id != null && row.host_user_id === userId,
     capacity: row.capacity,
     firstYearsOnly: Boolean(row.first_years_only),
@@ -98,7 +103,7 @@ eventsRouter.get('/', async (req, res) => {
          AND NOT (e.source = 'athletics' AND e.building_code IS NULL)
        ORDER BY e.start_at`
     )
-    .all({ now: now.toISOString(), until, me: req.session.userId });
+    .all({ now: now.toISOString(), until, me: req.session.userId ?? null });
   const { t: lastImportedAt } = await db.prepare("SELECT MAX(imported_at) AS t FROM events WHERE source != 'student'").get();
   res.json({ events: rows.map((r) => toEvent(r, { userId: req.session.userId })), lastImportedAt });
 });
@@ -155,7 +160,7 @@ eventsRouter.post('/', async (req, res) => {
 });
 
 eventsRouter.get('/:id', async (req, res) => {
-  const userId = req.session.userId;
+  const userId = req.session.userId ?? null;
   const row = await findEvent(req.params.id, userId);
   if (!row) return res.status(404).json({ error: 'Event not found.' });
   const rsvps = await db
@@ -164,7 +169,8 @@ eventsRouter.get('/:id', async (req, res) => {
        WHERE r.event_id = ? ORDER BY r.created_at`
     )
     .all(row.id);
-  const attendees = rsvps.map((a) => handleOf(a.email));
+  // Only students with an account see who else is going.
+  const attendees = userId == null ? [] : rsvps.map((a) => handleOf(a.email));
   const firstYearCount = rsvps.filter((a) => a.year === 1).length;
   const pairing = await buddyState(row.id, userId, row.start_at, row.all_day);
   res.json({ event: { ...toEvent(row, { full: true, userId }), attendees, firstYearCount, pairing } });

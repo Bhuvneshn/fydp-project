@@ -1,10 +1,13 @@
 import { Router } from 'express';
 import { db, toId } from '../db.js';
-import { requireVerified } from '../auth.js';
+import { allowGuests, requireVerified } from '../auth.js';
 import { canPost, checkPosterCode, maskEmail, postableClubs, sendPosterCode } from './posters.js';
 
 export const clubsRouter = Router();
-clubsRouter.use(requireVerified);
+// Anyone can browse the directory. Posting for a club needs a verified account.
+clubsRouter.use((req, res, next) =>
+  (req.method === 'GET' && req.path !== '/mine' ? allowGuests : requireVerified)(req, res, next)
+);
 
 function toClub(row, { full = false } = {}) {
   const club = {
@@ -65,7 +68,7 @@ clubsRouter.get('/:id', async (req, res) => {
   res.json({
     club: {
       ...toClub(row, { full: true }),
-      canPost: await canPost(row.id, req.session.userId),
+      canPost: req.session.userId ? await canPost(row.id, req.session.userId) : false,
       verifyEmail: row.email ? maskEmail(row.email) : null,
       events: events.map((e) => ({ id: e.id, title: e.title, startAt: e.start_at, endAt: e.end_at, allDay: Boolean(e.all_day), location: e.location, layer: 'clubs' })),
     },
