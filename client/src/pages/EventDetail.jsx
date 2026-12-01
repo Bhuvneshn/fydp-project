@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router';
+import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { request, send } from '../api.js';
 import { useAuth } from '../auth.jsx';
 import CampusMap from '../components/CampusMap.jsx';
@@ -11,6 +11,8 @@ import { yearLabel } from '../profile.js';
 
 export default function EventDetail() {
   const { id } = useParams();
+  const { user } = useAuth();
+  const { pathname } = useLocation();
   const [event, setEvent] = useState(null);
   const [error, setError] = useState('');
 
@@ -35,7 +37,11 @@ export default function EventDetail() {
       <div className="detail-toolbar">
         <Link to="/events" className="back"><BackIcon />Events</Link>
         <span className="toolbar-actions">
-          <SaveButton event={event} onChange={setEvent} />
+          {user ? <SaveButton event={event} onChange={setEvent} /> : (
+            <Link to="/login" state={{ from: pathname }} className="btn btn-secondary btn-pill">
+              <BookmarkIcon size={16} /><span>Save</span>
+            </Link>
+          )}
           <ShareButton title={event.title} />
         </span>
       </div>
@@ -77,7 +83,7 @@ export default function EventDetail() {
                   : 'No capacity limit'}
               </span>
             </div>
-            <Rsvp event={event} onChange={setEvent} />
+            {user ? <Rsvp event={event} onChange={setEvent} /> : <LogInToJoin event={event} from={pathname} />}
             {event.updatedAt && <p className="muted small">Checked against {event.sourceLabel} {formatUpdated(event.updatedAt)}</p>}
             <div className="source-links">
               {event.url && (
@@ -146,10 +152,22 @@ export default function EventDetail() {
               </span>
             </div>
           </section>
-          {event.source === 'student' && !event.isHost && <ReportEvent eventId={event.id} />}
+          {user && event.source === 'student' && !event.isHost && <ReportEvent eventId={event.id} />}
         </div>
       </div>
     </article>
+  );
+}
+
+// In place of Join for guests: same spot, but it takes them to log in and back here.
+function LogInToJoin({ event, from }) {
+  const ended = new Date(event.endAt ?? event.startAt) < new Date();
+  if (ended) return <p className="muted center">This event has ended.</p>;
+  return (
+    <>
+      <Link to="/login" state={{ from }} className="btn btn-primary btn-lg btn-block">Log in to join</Link>
+      <p className="muted center small">New here? <Link to="/register">Sign up</Link> with your UWaterloo email.</p>
+    </>
   );
 }
 
@@ -243,7 +261,7 @@ function BuddyCard({ event, onChange }) {
   const meetAt = pairing.meetAt ? formatTime(pairing.meetAt) : null;
   const place = event.building?.name ?? event.location;
   const locked = !event.going;
-  const lockedHint = 'Join the event first to get paired with someone.';
+  const lockedHint = user ? 'Join the event first to get paired with someone.' : 'Log in and join the event to get paired with someone.';
 
   async function toggle() {
     setBusy(true);

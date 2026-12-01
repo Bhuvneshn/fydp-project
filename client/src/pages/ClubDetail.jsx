@@ -1,12 +1,14 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { request } from '../api.js';
+import { useAuth } from '../auth.jsx';
 import EventCard from '../components/EventCard.jsx';
 import { ClubLogo, StatusBadge, formatDate } from '../components/ClubBits.jsx';
 import { BackIcon } from '../components/Icons.jsx';
 
 export default function ClubDetail() {
   const { id } = useParams();
+  const { user } = useAuth();
   const [club, setClub] = useState(null);
   const [error, setError] = useState('');
 
@@ -77,7 +79,7 @@ export default function ClubDetail() {
             </ul>
           </Section>
 
-          <ExecPanel club={club} onVerified={() => setClub({ ...club, canPost: true })} />
+          {user && <ExecPanel club={club} onVerified={() => setClub({ ...club, canPost: true })} />}
 
           {club.associatedClubs.length > 0 && (
             <Section title="Associated clubs">
