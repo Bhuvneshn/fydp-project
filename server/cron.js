@@ -18,6 +18,6 @@ cronRouter.get('/reminders', async (req, res) => {
 
 // Refreshes events from WUSA, the UWaterloo calendars and Warriors Athletics.
 cronRouter.get('/import', async (req, res) => {
-  await importEvents();
-  res.json({ ok: true });
+  const { empty } = await importEvents();
+  res.json({ ok: true, empty });
 });
