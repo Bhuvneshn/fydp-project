@@ -66,7 +66,7 @@ Set these in the Vercel project's environment variables:
 | `SESSION_SECRET` | A long random string (`node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`) |
 | `CRON_SECRET` | Another long random string; Vercel sends it with its scheduled calls |
 | `APP_URL` | The site's address, for links in emails |
-| `ADMIN_EMAILS` | The team's emails, for the reports page |
+| `ADMIN_EMAILS` | The team's emails, for the reports page and import alerts |
 | `SMTP_USER`, `SMTP_PASS` (or `RESEND_API_KEY`, `EMAIL_FROM`) and `REQUIRE_EMAIL_VERIFICATION` | Once email sending is set up |
 
 `vercel.json` schedules two jobs: importing events at 09:00 UTC and sending reminders at 13:00 UTC (8 am in Waterloo during standard time). On Vercel's free plan cron jobs run once a day, so reminders arrive some time in the 24 hours before an event. Both are at `/api/cron/*` and need `Authorization: Bearer $CRON_SECRET`.
