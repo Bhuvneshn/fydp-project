@@ -1,5 +1,5 @@
-// Emails about events: one to each buddy when they're paired, and a reminder about a day before
-// each event a student is going to. Both only go out when email sending is set up.
+// Emails about events: one to each student when they're put in a buddy group, and a reminder
+// about a day before each event a student is going to. Both only go out when email sending is set up.
 import { db } from '../db.js';
 import { emailConfigured, sendEmail } from '../email.js';
 
@@ -27,9 +27,19 @@ const findEvent = db.prepare(
 );
 const findUser = db.prepare('SELECT id, email, first_name FROM users WHERE id = ?');
 
-function buddyLine(event, buddy) {
+const groupOf = db.prepare(
+  `SELECT u.id, u.email, u.first_name FROM event_buddies b JOIN users u ON u.id = b.user_id
+   WHERE b.group_id = ? ORDER BY b.created_at, b.user_id`
+);
+
+const listNames = (people, { emails = true } = {}) => {
+  const names = people.map((u) => (emails ? `${nameOf(u)} (${u.email})` : nameOf(u)));
+  return names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0];
+};
+
+function buddyLine(event, others) {
   const meet = event.all_day ? '' : ` Meet outside ${placeOf(event)} at ${meetAt(event)}.`;
-  return `You're paired with ${nameOf(buddy)} (${buddy.email}).${meet}`;
+  return `Your buddy group: ${listNames(others)}.${meet}`;
 }
 
 function compose(paragraphs, event) {
@@ -41,16 +51,24 @@ function compose(paragraphs, event) {
   };
 }
 
-// Each of the two students gets an email about the other.
-export async function notifyPaired(eventId, aId, bId) {
+// Students who just joined a group get an email about everyone in it; students already in it
+// hear who joined.
+export async function notifyGrouped(eventId, groupId, joinedIds) {
   if (!emailConfigured) return;
-  const [event, a, b] = await Promise.all([findEvent.get(eventId), findUser.get(aId), findUser.get(bId)]);
-  if (!event || !a || !b) return;
-  for (const [me, buddy] of [[a, b], [b, a]]) {
+  const [event, members] = await Promise.all([findEvent.get(eventId), groupOf.all(groupId)]);
+  if (!event || members.length < 2) return;
+  const about = `${event.title}, ${whenOf(event)}, at ${placeOf(event)}.`;
+  for (const me of members) {
+    const others = members.filter((u) => u.id !== me.id);
+    const joined = joinedIds.includes(me.id);
+    const newcomers = others.filter((u) => joinedIds.includes(u.id));
+    if (!joined && newcomers.length === 0) continue;
     await sendEmail({
       to: me.email,
-      subject: `You have a buddy for ${event.title}`,
-      ...compose([`Hi ${nameOf(me)},`, `${buddyLine(event, buddy)} Say hi before the event so you can find each other.`, `${event.title}, ${whenOf(event)}, at ${placeOf(event)}.`], event),
+      ...(joined
+        ? { subject: `You have ${others.length > 1 ? 'buddies' : 'a buddy'} for ${event.title}` }
+        : { subject: `${listNames(newcomers, { emails: false })} joined your buddy group for ${event.title}` }),
+      ...compose([`Hi ${nameOf(me)},`, `${buddyLine(event, others)} Say hi before the event so you can find each other.`, about], event),
     });
   }
 }
@@ -71,15 +89,13 @@ export async function sendReminders(now = new Date()) {
   for (const { event_id: eventId, user_id: userId } of due) {
     try {
       const [event, me] = await Promise.all([findEvent.get(eventId), findUser.get(userId)]);
-      const pair = await db
-        .prepare('SELECT buddy_user_id FROM event_buddies WHERE event_id = ? AND user_id = ?')
-        .get(eventId, userId);
-      const buddy = pair?.buddy_user_id ? await findUser.get(pair.buddy_user_id) : null;
+      const row = await db.prepare('SELECT group_id FROM event_buddies WHERE event_id = ? AND user_id = ?').get(eventId, userId);
+      const others = row?.group_id ? (await groupOf.all(row.group_id)).filter((u) => u.id !== userId) : [];
       await sendEmail({
         to: me.email,
         subject: `Reminder: ${event.title}`,
         ...compose(
-          [`Hi ${nameOf(me)},`, `${event.title} is ${whenOf(event)}, at ${placeOf(event)}.`, ...(buddy ? [buddyLine(event, buddy)] : [])],
+          [`Hi ${nameOf(me)},`, `${event.title} is ${whenOf(event)}, at ${placeOf(event)}.`, ...(others.length ? [buddyLine(event, others)] : [])],
           event
         ),
       });

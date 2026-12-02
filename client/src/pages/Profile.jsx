@@ -70,7 +70,7 @@ export default function Profile() {
               <input name="program" maxLength={80} defaultValue={user.program ?? ''} placeholder="e.g. Software Engineering" />
             </label>
           </div>
-          <p className="small-text">Your buddy sees your first name and year. First-years are only paired with other first-years.</p>
+          <p className="small-text">Your buddy group sees your first name and year. First-years are only grouped with other first-years.</p>
           {error && <p className="error" role="alert">{error}</p>}
           <div className="form-actions">
             <button type="submit" className="btn btn-primary btn-lg" disabled={busy}>{busy ? 'Saving…' : 'Save'}</button>
@@ -131,16 +131,17 @@ export default function Profile() {
 
           <h2 className="section-label">Your buddies</h2>
           {!data ? null : data.buddies.length === 0 ? (
-            <p className="panel tinted muted">When you're paired with someone for an event, they'll show up here.</p>
+            <p className="panel tinted muted">When you're matched with a buddy group for an event, they'll show up here.</p>
           ) : (
             <ul className="profile-list">
-              {data.buddies.map(({ event, buddy }) => (
+              {data.buddies.map(({ event, buddies }) => (
                 <li key={event.id} className="profile-item">
                   <DateBlock date={event.startAt} size="sm" tone={event.layer} />
                   <span>
-                    <strong>{buddy.name ?? buddy.handle}{buddy.year ? ` · ${yearLabel(buddy.year)}` : ''}</strong>
+                    <strong>{buddies.map((b) => `${b.name ?? b.handle}${b.year ? ` (${yearLabel(b.year)})` : ''}`).join(', ')}</strong>
                     <span className="muted">
-                      <Link to={`/events/${encodeURIComponent(event.id)}`}>{event.title}</Link> · <a href={`mailto:${buddy.email}`}>{buddy.email}</a>
+                      <Link to={`/events/${encodeURIComponent(event.id)}`}>{event.title}</Link>
+                      {buddies.map((b) => <span key={b.email}> · <a href={`mailto:${b.email}`}>{b.email}</a></span>)}
                     </span>
                   </span>
                 </li>

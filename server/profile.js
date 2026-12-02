@@ -40,9 +40,11 @@ profileRouter.get('/', async (req, res) => {
   const buddies = await db
     .prepare(
       `SELECT e.*, u.email AS buddy_email, u.first_name AS buddy_first_name, u.year AS buddy_year
-       FROM event_buddies b JOIN events e ON e.id = b.event_id JOIN users u ON u.id = b.buddy_user_id
-       WHERE b.user_id = :me AND COALESCE(e.end_at, e.start_at) >= :now
-       ORDER BY e.start_at`
+       FROM event_buddies me JOIN events e ON e.id = me.event_id
+       JOIN event_buddies o ON o.group_id = me.group_id AND o.user_id != me.user_id
+       JOIN users u ON u.id = o.user_id
+       WHERE me.user_id = :me AND COALESCE(e.end_at, e.start_at) >= :now
+       ORDER BY e.start_at, o.created_at, o.user_id`
     )
     .all(params);
   const saved = await db
@@ -55,10 +57,14 @@ profileRouter.get('/', async (req, res) => {
   res.json({
     going: going.map((r) => ({ ...eventSummary(r), hosting: r.hosting })),
     saved: saved.map(eventSummary),
-    buddies: buddies.map((r) => ({
-      event: eventSummary(r),
-      buddy: { handle: handleOf(r.buddy_email), email: r.buddy_email, name: r.buddy_first_name, year: r.buddy_year },
-    })),
+    // One entry per event, with everyone else in your buddy group for it.
+    buddies: Object.values(
+      buddies.reduce((byEvent, r) => {
+        byEvent[r.id] ??= { event: eventSummary(r), buddies: [] };
+        byEvent[r.id].buddies.push({ handle: handleOf(r.buddy_email), email: r.buddy_email, name: r.buddy_first_name, year: r.buddy_year });
+        return byEvent;
+      }, {})
+    ),
   });
 });
 
