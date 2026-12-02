@@ -252,7 +252,7 @@ function BuddyCard({ event, onChange }) {
   const { user } = useAuth();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const [reporting, setReporting] = useState(false);
+  const [reporting, setReporting] = useState(null);
   const { pairing } = event;
   const ended = new Date(event.endAt ?? event.startAt) < new Date();
   const full = event.capacity != null && event.goingCount >= event.capacity;
@@ -276,13 +276,13 @@ function BuddyCard({ event, onChange }) {
     }
   }
 
-  async function block() {
-    const name = pairing.buddy.name ?? pairing.buddy.handle;
-    if (!confirm(`Block ${name}? You won't be paired with them again, and we'll look for someone else for you.`)) return;
+  async function block(buddy) {
+    const name = buddy.name ?? buddy.handle;
+    if (!confirm(`Block ${name}? You won't be grouped with them again, and we'll find you another group.`)) return;
     setBusy(true);
     setError('');
     try {
-      await request('/api/blocks', { eventId: event.id });
+      await request('/api/blocks', { eventId: event.id, userId: buddy.id });
       onChange((await request(`/api/events/${encodeURIComponent(event.id)}`)).event);
     } catch (err) {
       setError(err.message);
@@ -298,7 +298,7 @@ function BuddyCard({ event, onChange }) {
         <span>
           <h2 id="buddy-title">Pair me with someone</h2>
           <p className="small-text">
-            Going alone? We'll pair you with another student who's also going alone, so you know someone there.
+            Going alone? We'll put you with other students going alone, in a group of 2 to 4, so you know someone there.
           </p>
         </span>
         {/* Disabled buttons don't get hover events, so the tooltip sits on a wrapper. */}
@@ -318,23 +318,43 @@ function BuddyCard({ event, onChange }) {
         </span>
       </div>
 
-      {pairing.buddy ? (
+      {pairing.group ? (
         <div className="buddy-status" role="status">
           <p>
-            <CheckIcon size={14} /> You're paired with <strong>{pairing.buddy.name ?? pairing.buddy.handle}</strong>
-            {pairing.buddy.year && ` (${yearLabel(pairing.buddy.year)})`}
+            <CheckIcon size={14} /> {pairing.group.length === 1 ? "You're paired with" : "You're in a group with"}{' '}
+            {pairing.group.map((b, i) => (
+              <span key={b.id}>
+                {i > 0 && (i === pairing.group.length - 1 ? ' and ' : ', ')}
+                <strong>{b.name ?? b.handle}</strong>{b.year && ` (${yearLabel(b.year)})`}
+              </span>
+            ))}
           </p>
           <p className="small-text">
-            Say hi at <a href={`mailto:${pairing.buddy.email}`}>{pairing.buddy.email}</a>
-            {meetAt ? ` and meet outside ${place ?? 'the venue'} at ${meetAt}.` : '.'}
+            {meetAt ? `Meet outside ${place ?? 'the venue'} at ${meetAt}. ` : ''}Say hi before the event so you can find each other.
           </p>
-          {reporting ? (
-            <ReportForm kind="buddy" eventId={event.id} onClose={() => setReporting(false)} />
-          ) : (
-            <p className="buddy-actions">
-              <button type="button" className="link-btn" onClick={() => setReporting(true)}>Report</button>
-              <button type="button" className="link-btn danger" disabled={busy} onClick={block}>Block</button>
-            </p>
+          <ul className="buddy-list">
+            {pairing.group.map((b) => (
+              <li key={b.id}>
+                <span>
+                  <strong>{b.name ?? b.handle}</strong>
+                  <a className="small-text" href={`mailto:${b.email}`}>{b.email}</a>
+                </span>
+                <span className="buddy-actions">
+                  <button type="button" className="link-btn" onClick={() => setReporting(b)}>Report</button>
+                  <button type="button" className="link-btn danger" disabled={busy} onClick={() => block(b)}>Block</button>
+                </span>
+              </li>
+            ))}
+          </ul>
+          {reporting != null && (
+            <ReportForm
+              key={reporting.id}
+              kind="buddy"
+              eventId={event.id}
+              userId={reporting.id}
+              name={reporting.name ?? reporting.handle}
+              onClose={() => setReporting(null)}
+            />
           )}
         </div>
       ) : pairing.optedIn ? (
