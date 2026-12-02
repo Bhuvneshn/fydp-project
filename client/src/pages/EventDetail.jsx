@@ -276,6 +276,20 @@ function BuddyCard({ event, onChange }) {
     }
   }
 
+  async function swap() {
+    if (!confirm("Find you a different group? You won't be put with these people again for this event.")) return;
+    setBusy(true);
+    setError('');
+    try {
+      await request(`/api/events/${encodeURIComponent(event.id)}/buddy/swap`, {});
+      onChange((await request(`/api/events/${encodeURIComponent(event.id)}`)).event);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function block(buddy) {
     const name = buddy.name ?? buddy.handle;
     if (!confirm(`Block ${name}? You won't be grouped with them again, and we'll find you another group.`)) return;
@@ -346,6 +360,7 @@ function BuddyCard({ event, onChange }) {
               </li>
             ))}
           </ul>
+          <button type="button" className="link-btn swap-btn" disabled={busy} onClick={swap}>Find me a different group</button>
           {reporting != null && (
             <ReportForm
               key={reporting.id}
