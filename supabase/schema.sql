@@ -162,6 +162,16 @@ BEGIN
 END $$;
 CREATE INDEX IF NOT EXISTS event_buddies_group ON event_buddies(group_id);
 
+-- People a student asked to be moved away from on one event ("find me a different group").
+-- They aren't grouped together again for that event.
+CREATE TABLE IF NOT EXISTS buddy_skips (
+  event_id   TEXT    NOT NULL REFERENCES events(id) ON DELETE CASCADE,
+  user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  skipped_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  created_at TEXT COLLATE "C" NOT NULL DEFAULT now_iso(),
+  PRIMARY KEY (event_id, user_id, skipped_id)
+);
+
 -- Intramural team finder (see server/athletics/teams.js).
 -- kind 'team': a team with players_have of team_size looking for more.
 -- kind 'player': a free agent looking for a team.
@@ -258,7 +268,7 @@ DECLARE
   p RECORD;
 BEGIN
   FOREACH t IN ARRAY ARRAY['users', 'verification_codes', 'sessions', 'clubs', 'buildings', 'events',
-                           'event_rsvps', 'buddy_groups', 'event_buddies', 'team_posts', 'team_responses', 'user_blocks',
+                           'event_rsvps', 'buddy_groups', 'event_buddies', 'buddy_skips', 'team_posts', 'team_responses', 'user_blocks',
                            'reports', 'saved_events', 'club_posters', 'club_poster_codes'] LOOP
     EXECUTE format('ALTER TABLE %I ENABLE ROW LEVEL SECURITY', t);
     FOR p IN SELECT policyname FROM pg_policies WHERE schemaname = 'public' AND tablename = t LOOP

@@ -4,7 +4,7 @@ import { db, lockUser, toId } from '../db.js';
 import { allowGuests, requireVerified } from '../auth.js';
 import { HOSTED_CATEGORIES, MAX_GROUP, MAX_UPCOMING_HOSTED, MIN_GROUP, validateHostedEvent } from './hosted.js';
 import { canPost } from '../clubs/posters.js';
-import { buddyState, optIn, optOut } from './buddies.js';
+import { buddyState, optIn, optOut, swapGroup } from './buddies.js';
 
 export const eventsRouter = Router();
 // Anyone can browse events. Joining, saving, hosting and pairing need a verified account.
@@ -243,6 +243,15 @@ eventsRouter.delete('/:id/buddy', async (req, res) => {
   const row = await findEvent(req.params.id, userId);
   if (!row) return res.status(404).json({ error: 'Event not found.' });
   await optOut(row.id, userId);
+  res.json({ pairing: await buddyState(row.id, userId, row.start_at, row.all_day) });
+});
+
+// Leave your buddy group and be matched with different people.
+eventsRouter.post('/:id/buddy/swap', async (req, res) => {
+  const userId = req.session.userId;
+  const row = await findEvent(req.params.id, userId);
+  if (!row) return res.status(404).json({ error: 'Event not found.' });
+  if (!(await swapGroup(row.id, userId))) return res.status(400).json({ error: "You aren't in a buddy group for this event." });
   res.json({ pairing: await buddyState(row.id, userId, row.start_at, row.all_day) });
 });
 
