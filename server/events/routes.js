@@ -4,7 +4,7 @@ import { db, lockUser, toId } from '../db.js';
 import { allowGuests, requireVerified } from '../auth.js';
 import { HOSTED_CATEGORIES, MAX_GROUP, MAX_UPCOMING_HOSTED, MIN_GROUP, validateHostedEvent } from './hosted.js';
 import { canPost } from '../clubs/posters.js';
-import { buddyState, optIn, optOut, swapGroup } from './buddies.js';
+import { buddyState, confirmGoing, optIn, optOut, swapGroup } from './buddies.js';
 
 export const eventsRouter = Router();
 // Anyone can browse events. Joining, saving, hosting and pairing need a verified account.
@@ -165,12 +165,12 @@ eventsRouter.get('/:id', async (req, res) => {
   if (!row) return res.status(404).json({ error: 'Event not found.' });
   const rsvps = await db
     .prepare(
-      `SELECT u.email, u.year FROM event_rsvps r JOIN users u ON u.id = r.user_id
+      `SELECT u.first_name, u.year FROM event_rsvps r JOIN users u ON u.id = r.user_id
        WHERE r.event_id = ? ORDER BY r.created_at`
     )
     .all(row.id);
-  // Only students with an account see who else is going.
-  const attendees = userId == null ? [] : rsvps.map((a) => handleOf(a.email));
+  // Only students with an account see who else is going, and only by first name.
+  const attendees = userId == null ? [] : rsvps.map((a) => a.first_name ?? 'Student');
   const firstYearCount = rsvps.filter((a) => a.year === 1).length;
   const pairing = await buddyState(row.id, userId, row.start_at, row.all_day);
   res.json({ event: { ...toEvent(row, { full: true, userId }), attendees, firstYearCount, pairing } });
@@ -252,6 +252,16 @@ eventsRouter.post('/:id/buddy/swap', async (req, res) => {
   const row = await findEvent(req.params.id, userId);
   if (!row) return res.status(404).json({ error: 'Event not found.' });
   if (!(await swapGroup(row.id, userId))) return res.status(400).json({ error: "You aren't in a buddy group for this event." });
+  res.json({ pairing: await buddyState(row.id, userId, row.start_at, row.all_day) });
+});
+
+// "I'm still going", in the 2 days before the event. Buddies see each other's email once both have.
+eventsRouter.post('/:id/buddy/confirm', async (req, res) => {
+  const userId = req.session.userId;
+  const row = await findEvent(req.params.id, userId);
+  if (!row) return res.status(404).json({ error: 'Event not found.' });
+  const error = await confirmGoing(row, userId);
+  if (error) return res.status(400).json({ error });
   res.json({ pairing: await buddyState(row.id, userId, row.start_at, row.all_day) });
 });
 
