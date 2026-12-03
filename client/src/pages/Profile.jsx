@@ -138,10 +138,10 @@ export default function Profile() {
                 <li key={event.id} className="profile-item">
                   <DateBlock date={event.startAt} size="sm" tone={event.layer} />
                   <span>
-                    <strong>{buddies.map((b) => `${b.name ?? b.handle}${b.year ? ` (${yearLabel(b.year)})` : ''}`).join(', ')}</strong>
+                    <strong>{buddies.map((b) => `${b.name ?? b.handle ?? 'Student'}${b.year ? ` (${yearLabel(b.year)})` : ''}`).join(', ')}</strong>
                     <span className="muted">
                       <Link to={`/events/${encodeURIComponent(event.id)}`}>{event.title}</Link>
-                      {buddies.map((b) => <span key={b.email}> · <a href={`mailto:${b.email}`}>{b.email}</a></span>)}
+                      {buddies.filter((b) => b.email).map((b) => <span key={b.email}> · <a href={`mailto:${b.email}`}>{b.email}</a></span>)}
                     </span>
                   </span>
                 </li>
