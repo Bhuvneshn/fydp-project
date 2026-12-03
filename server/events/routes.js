@@ -4,13 +4,12 @@ import { db, lockUser, toId } from '../db.js';
 import { allowGuests, requireVerified } from '../auth.js';
 import { HOSTED_CATEGORIES, MAX_GROUP, MAX_UPCOMING_HOSTED, MIN_GROUP, validateHostedEvent } from './hosted.js';
 import { canPost } from '../clubs/posters.js';
-import { buddyState, confirmGoing, optIn, optOut, swapGroup } from './buddies.js';
+import { buddyState, confirmGoing, groupMessages, optIn, optOut, postMessage, swapGroup } from './buddies.js';
 
 export const eventsRouter = Router();
-// Anyone can browse events. Joining, saving, hosting and pairing need a verified account.
-eventsRouter.use((req, res, next) =>
-  (req.method === 'GET' && req.path !== '/host-options' ? allowGuests : requireVerified)(req, res, next)
-);
+// Anyone can browse events (the list and event pages). Everything else needs a verified account.
+const forGuests = (req) => req.method === 'GET' && /^\/[^/]*$/.test(req.path) && req.path !== '/host-options';
+eventsRouter.use((req, res, next) => (forGuests(req) ? allowGuests : requireVerified)(req, res, next));
 
 export const SOURCE_LABELS = {
   wusa: 'WUSA',
@@ -263,6 +262,19 @@ eventsRouter.post('/:id/buddy/confirm', async (req, res) => {
   const error = await confirmGoing(row, userId);
   if (error) return res.status(400).json({ error });
   res.json({ pairing: await buddyState(row.id, userId, row.start_at, row.all_day) });
+});
+
+// Your buddy group's chat. The page polls this while it's open.
+eventsRouter.get('/:id/buddy/messages', async (req, res) => {
+  const messages = await groupMessages(req.params.id, req.session.userId);
+  if (!messages) return res.status(404).json({ error: "You aren't in a buddy group for this event." });
+  res.json({ messages });
+});
+
+eventsRouter.post('/:id/buddy/messages', async (req, res) => {
+  const error = await postMessage(req.params.id, req.session.userId, req.body.body);
+  if (error) return res.status(400).json({ error });
+  res.status(201).json({ messages: await groupMessages(req.params.id, req.session.userId) });
 });
 
 // Save an event for later without joining it. Saving twice is a no-op.

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { request, send } from '../api.js';
 import { useAuth } from '../auth.jsx';
@@ -247,6 +247,74 @@ export function Avatars({ handles, max = 8 }) {
 const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const nameOf = (buddy) => buddy.name ?? buddy.handle ?? 'Student';
 
+const CHAT_POLL_MS = 10_000;
+
+// A simple chat for the buddy group, so they can plan where to meet without sharing contact
+// details. It checks for new messages every few seconds while the page is open.
+function GroupChat({ eventId, groupKey }) {
+  const [messages, setMessages] = useState(null);
+  const [text, setText] = useState('');
+  const [sending, setSending] = useState(false);
+  const [error, setError] = useState('');
+  const listRef = useRef(null);
+  const url = `/api/events/${encodeURIComponent(eventId)}/buddy/messages`;
+
+  useEffect(() => {
+    let cancelled = false;
+    const load = () => {
+      if (document.hidden) return;
+      request(url).then((d) => !cancelled && setMessages(d.messages)).catch(() => {});
+    };
+    load();
+    const timer = setInterval(load, CHAT_POLL_MS);
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+    };
+  }, [url, groupKey]);
+
+  // Keep the newest message in view.
+  useEffect(() => {
+    if (listRef.current) listRef.current.scrollTop = listRef.current.scrollHeight;
+  }, [messages?.length]);
+
+  async function submit(e) {
+    e.preventDefault();
+    if (!text.trim()) return;
+    setSending(true);
+    setError('');
+    try {
+      setMessages((await request(url, { body: text })).messages);
+      setText('');
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setSending(false);
+    }
+  }
+
+  return (
+    <div className="group-chat">
+      <p className="section-label">Group chat</p>
+      <div className="chat-log" ref={listRef} aria-live="polite">
+        {messages?.length === 0 && <p className="small-text muted">No messages yet. Say hi and plan where to meet.</p>}
+        {messages?.map((m) => (
+          <p key={m.id} className={`chat-msg${m.mine ? ' mine' : ''}`}>
+            <span className="chat-meta">{m.mine ? 'You' : m.name} · {formatTime(m.createdAt)}</span>
+            <span className="chat-body">{m.body}</span>
+          </p>
+        ))}
+      </div>
+      <form className="chat-form" onSubmit={submit}>
+        <label className="sr-only" htmlFor="chat-input">Message your group</label>
+        <input id="chat-input" value={text} maxLength={500} onChange={(e) => setText(e.target.value)} placeholder="Message your group" autoComplete="off" />
+        <button type="submit" className="btn btn-secondary" disabled={sending || !text.trim()}>Send</button>
+      </form>
+      {error && <p className="error" role="alert">{error}</p>}
+    </div>
+  );
+}
+
 // In the 2 days before the event, buddies confirm they're still going. Emails are shared between
 // members who've both confirmed.
 function ConfirmGoing({ pairing, busy, onConfirm }) {
@@ -406,6 +474,7 @@ function BuddyCard({ event, onChange }) {
               </li>
             ))}
           </ul>
+          <GroupChat eventId={event.id} groupKey={pairing.group.map((b) => b.id).join()} />
           <button type="button" className="link-btn swap-btn" disabled={busy} onClick={swap}>Find me a different group</button>
           {reporting != null && (
             <ReportForm

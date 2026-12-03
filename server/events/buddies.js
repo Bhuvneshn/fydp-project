@@ -173,6 +173,43 @@ export async function blockBuddy(eventId, userId, blockedId) {
   return true;
 }
 
+export const MESSAGE_MAX = 500;
+const MESSAGES_PER_MINUTE = 10;
+
+// Your group's chat, oldest first. Returns null if you aren't in a group.
+export async function groupMessages(eventId, userId) {
+  const row = await findRow.get(eventId, userId);
+  if (row?.group_id == null) return null;
+  const rows = await db
+    .prepare(
+      `SELECT m.id, m.user_id, m.body, m.created_at, u.first_name FROM buddy_messages m JOIN users u ON u.id = m.user_id
+       WHERE m.group_id = ? ORDER BY m.id DESC LIMIT 200`
+    )
+    .all(row.group_id);
+  return rows.reverse().map((m) => ({
+    id: m.id,
+    mine: m.user_id === userId,
+    name: m.first_name ?? 'Student',
+    body: m.body,
+    createdAt: m.created_at,
+  }));
+}
+
+// Post to your group's chat. Returns an error message, or null once sent.
+export async function postMessage(eventId, userId, text) {
+  const body = String(text ?? '').trim();
+  if (!body) return 'Write a message first.';
+  if (body.length > MESSAGE_MAX) return `Keep it under ${MESSAGE_MAX} characters.`;
+  const row = await findRow.get(eventId, userId);
+  if (row?.group_id == null) return "You aren't in a buddy group for this event.";
+  const { n } = await db
+    .prepare('SELECT COUNT(*) AS n FROM buddy_messages WHERE user_id = ? AND created_at > ?')
+    .get(userId, new Date(Date.now() - 60_000).toISOString());
+  if (n >= MESSAGES_PER_MINUTE) return 'Slow down a little, then try again.';
+  await db.prepare('INSERT INTO buddy_messages (group_id, user_id, body) VALUES (?, ?, ?)').run(row.group_id, userId, body);
+  return null;
+}
+
 // Mark yourself as still going. Returns an error message, or null once confirmed.
 export async function confirmGoing(event, userId) {
   const now = new Date();
