@@ -24,6 +24,9 @@ ALTER TABLE users ADD COLUMN IF NOT EXISTS year INTEGER CHECK (year BETWEEN 1 AN
 ALTER TABLE users ADD COLUMN IF NOT EXISTS program TEXT;
 -- Interests picked after signing up, as a JSON array; null until the student picks or skips.
 ALTER TABLE users ADD COLUMN IF NOT EXISTS interests TEXT;
+-- Private: only used for buddy pairing when the student asks to be grouped with the same gender.
+ALTER TABLE users ADD COLUMN IF NOT EXISTS gender TEXT CHECK (gender IN ('woman', 'man', 'nonbinary'));
+ALTER TABLE users ADD COLUMN IF NOT EXISTS same_gender_only BOOLEAN NOT NULL DEFAULT false;
 
 -- One-time codes emailed during registration (see server/email.js).
 CREATE TABLE IF NOT EXISTS verification_codes (

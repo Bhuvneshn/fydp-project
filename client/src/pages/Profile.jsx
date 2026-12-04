@@ -6,6 +6,8 @@ import { DateBlock } from '../components/EventCard.jsx';
 import { formatCardWhen } from '../eventTime.js';
 import { YEARS, yearLabel } from '../profile.js';
 
+const GENDERS = [['woman', 'Woman'], ['man', 'Man'], ['nonbinary', 'Non-binary']];
+
 export default function Profile() {
   const { user, setUser } = useAuth();
   const [data, setData] = useState(null);
@@ -71,6 +73,20 @@ export default function Profile() {
             </label>
           </div>
           <p className="small-text">Your buddy group sees your first name and year. First-years are only grouped with other first-years.</p>
+          <fieldset className="field private-pairing">
+            <legend>Buddy pairing <span className="optional">(private, never shown to anyone)</span></legend>
+            <label className="field"><span>Gender</span>
+              <select name="gender" defaultValue={user.gender ?? ''}>
+                <option value="">Prefer not to say</option>
+                {GENDERS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+              </select>
+            </label>
+            <label className="check">
+              <input type="checkbox" name="sameGenderOnly" defaultChecked={user.sameGenderOnly} />
+              Only put me in buddy groups with students of the same gender
+            </label>
+            <p className="small-text muted">This can mean waiting longer for a group.</p>
+          </fieldset>
           {error && <p className="error" role="alert">{error}</p>}
           <div className="form-actions">
             <button type="submit" className="btn btn-primary btn-lg" disabled={busy}>{busy ? 'Saving…' : 'Save'}</button>

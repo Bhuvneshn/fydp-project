@@ -26,6 +26,9 @@ export function publicUser(user) {
     year: user.year,
     program: user.program,
     interests: user.interests == null ? null : JSON.parse(user.interests),
+    // Only ever sent to the student themselves.
+    gender: user.gender,
+    sameGenderOnly: Boolean(user.same_gender_only),
     isAdmin: isAdmin(user.email),
   };
 }
