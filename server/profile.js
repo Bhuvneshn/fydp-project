@@ -92,13 +92,19 @@ profileRouter.put('/interests', async (req, res) => {
   res.json({ user: publicUser(user) });
 });
 
+const GENDERS = ['woman', 'man', 'nonbinary'];
+
 profileRouter.put('/', async (req, res) => {
   const year = req.body.year === '' || req.body.year == null ? null : Number(req.body.year);
   if (year !== null && !(Number.isInteger(year) && year >= 1 && year <= MAX_YEAR)) {
     return res.status(400).json({ error: 'Choose a year from the list.' });
   }
+  const gender = req.body.gender || null;
+  if (gender !== null && !GENDERS.includes(gender)) return res.status(400).json({ error: 'Choose a gender from the list.' });
+  const sameGenderOnly = req.body.sameGenderOnly === true || req.body.sameGenderOnly === 'on' || req.body.sameGenderOnly === 'true';
+  if (sameGenderOnly && !gender) return res.status(400).json({ error: 'Add your gender to be grouped with the same gender only.' });
   const user = await db
-    .prepare('UPDATE users SET first_name = ?, year = ?, program = ? WHERE id = ? RETURNING *')
-    .get(cleanText(req.body.firstName, 40), year, cleanText(req.body.program, 80), req.session.userId);
+    .prepare('UPDATE users SET first_name = ?, year = ?, program = ?, gender = ?, same_gender_only = ? WHERE id = ? RETURNING *')
+    .get(cleanText(req.body.firstName, 40), year, cleanText(req.body.program, 80), gender, sameGenderOnly, req.session.userId);
   res.json({ user: publicUser(user) });
 });
