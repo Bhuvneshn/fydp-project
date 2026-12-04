@@ -131,6 +131,7 @@ function AccountMenu() {
           <p className="account-email">{user.email}</p>
           <Link to="/profile" className="btn btn-secondary btn-block" onClick={() => setOpen(false)}>Your profile</Link>
           {user.isAdmin && <Link to="/reports" className="btn btn-secondary btn-block" onClick={() => setOpen(false)}>Reports</Link>}
+          {user.isAdmin && <Link to="/stats" className="btn btn-secondary btn-block" onClick={() => setOpen(false)}>Stats</Link>}
           <button type="button" className="btn btn-secondary btn-block" onClick={logout}>Log out</button>
         </div>
       )}

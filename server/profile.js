@@ -4,6 +4,7 @@ import { db } from './db.js';
 import { publicUser, requireVerified } from './auth.js';
 import { SOURCE_LAYERS } from './events/routes.js';
 import { INTEREST_GROUPS, INTEREST_NAMES, MIN_INTERESTS } from './interests.js';
+import { pendingCheckins } from './events/checkins.js';
 
 export const profileRouter = Router();
 profileRouter.use(requireVerified);
@@ -73,6 +74,12 @@ profileRouter.get('/', async (req, res) => {
       }, {})
     ),
   });
+});
+
+// Recent events you joined and haven't said whether you went to, for the prompt on Home.
+profileRouter.get('/checkins', async (req, res) => {
+  const rows = await pendingCheckins(req.session.userId);
+  res.json({ checkins: rows.map((r) => ({ event: eventSummary(r), hadGroup: r.had_group })) });
 });
 
 profileRouter.get('/interest-options', (req, res) => {

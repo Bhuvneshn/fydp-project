@@ -4,6 +4,7 @@ import { db, lockUser, toId } from '../db.js';
 import { allowGuests, requireVerified } from '../auth.js';
 import { HOSTED_CATEGORIES, MAX_GROUP, MAX_UPCOMING_HOSTED, MIN_GROUP, validateHostedEvent } from './hosted.js';
 import { canPost } from '../clubs/posters.js';
+import { checkinState, saveCheckin } from './checkins.js';
 import { buddyState, confirmGoing, groupMessages, optIn, optOut, postMessage, swapGroup } from './buddies.js';
 
 export const eventsRouter = Router();
@@ -172,7 +173,12 @@ eventsRouter.get('/:id', async (req, res) => {
   const attendees = userId == null ? [] : rsvps.map((a) => a.first_name ?? 'Student');
   const firstYearCount = rsvps.filter((a) => a.year === 1).length;
   const pairing = await buddyState(row.id, userId, row.start_at, row.all_day);
-  res.json({ event: { ...toEvent(row, { full: true, userId }), attendees, firstYearCount, pairing } });
+  const checkin = await checkinState(row, userId);
+  // Counted on the team's stats page as "found an event".
+  if (userId != null) {
+    await db.prepare('INSERT INTO event_views (event_id, user_id) VALUES (?, ?) ON CONFLICT DO NOTHING').run(row.id, userId);
+  }
+  res.json({ event: { ...toEvent(row, { full: true, userId }), attendees, firstYearCount, pairing, checkin } });
 });
 
 // Hosts cancel their own events.
@@ -275,6 +281,16 @@ eventsRouter.post('/:id/buddy/messages', async (req, res) => {
   const error = await postMessage(req.params.id, req.session.userId, req.body.body);
   if (error) return res.status(400).json({ error });
   res.status(201).json({ messages: await groupMessages(req.params.id, req.session.userId) });
+});
+
+// After the event: { attended, metBuddy }.
+eventsRouter.post('/:id/checkin', async (req, res) => {
+  const userId = req.session.userId;
+  const row = await findEvent(req.params.id, userId);
+  if (!row) return res.status(404).json({ error: 'Event not found.' });
+  const error = await saveCheckin(row, userId, req.body);
+  if (error) return res.status(400).json({ error });
+  res.json({ checkin: await checkinState(row, userId) });
 });
 
 // Save an event for later without joining it. Saving twice is a no-op.
