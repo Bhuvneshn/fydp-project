@@ -8,6 +8,7 @@ import { clubsRouter } from './clubs/routes.js';
 import { eventsRouter } from './events/routes.js';
 import { teamsRouter } from './athletics/teams.js';
 import { profileRouter } from './profile.js';
+import { statsRouter } from './stats.js';
 import { moderationRouter } from './moderation.js';
 import { cronRouter } from './cron.js';
 
@@ -52,6 +53,7 @@ app.use('/api/clubs', clubsRouter);
 app.use('/api/events', eventsRouter);
 app.use('/api/teams', teamsRouter);
 app.use('/api/profile', profileRouter);
+app.use('/api/stats', statsRouter);
 app.use('/api', moderationRouter);
 
 // API errors are JSON, never the SPA's HTML or an HTML stack trace, so the client can show them.

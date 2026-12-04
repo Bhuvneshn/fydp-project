@@ -679,3 +679,26 @@ a.profile-item:hover { border-color: var(--ink); }
 .search-page { display: flex; flex-direction: column; gap: 20px; max-width: 900px; }
 .search-section { display: flex; flex-direction: column; gap: 10px; }
 a.search.home-search { color: var(--muted); text-decoration: none; }
+
+/* After-event check-in (Home and event pages) */
+.checkin { display: flex; flex-direction: column; gap: 10px; }
+.checkin p { margin: 0; }
+.checkin-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.checkin-panel { display: flex; flex-direction: column; gap: 8px; }
+.checkin-panel h2 { margin: 0; }
+
+/* Team stats page */
+.funnel { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.funnel li { display: grid; grid-template-columns: minmax(140px, 220px) 1fr auto; grid-template-areas: 'label bar count' '. rate rate'; align-items: center; gap: 2px 12px; }
+.funnel-label { grid-area: label; }
+.funnel-bar { grid-area: bar; height: 10px; border-radius: 999px; background: var(--surface); overflow: hidden; }
+.funnel-bar span { display: block; height: 100%; background: var(--primary); border-radius: inherit; }
+.funnel-count { grid-area: count; font-variant-numeric: tabular-nums; min-width: 3ch; text-align: right; }
+.funnel-rate { grid-area: rate; }
+.stat-tiles { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.stat-tiles li { display: flex; flex-direction: column; gap: 2px; padding: 12px 14px; border-radius: 12px; background: var(--surface); }
+.stat-tiles strong { font-size: 1.5rem; font-variant-numeric: tabular-nums; }
+.stat-tiles span { font-size: 0.8125rem; color: var(--muted); }
+.stats-table { width: 100%; border-collapse: collapse; font-size: 0.875rem; }
+.stats-table th, .stats-table td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--line); }
+.stats-table th:not(:first-child), .stats-table td:not(:first-child) { text-align: right; font-variant-numeric: tabular-nums; }

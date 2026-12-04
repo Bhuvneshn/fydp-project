@@ -3,6 +3,7 @@ import { Link } from 'react-router';
 import { request } from '../api.js';
 import { useAuth } from '../auth.jsx';
 import { ClubLogo } from '../components/ClubBits.jsx';
+import CheckIn from '../components/CheckIn.jsx';
 import { clubScore, eventScore, interestMatchers } from '../interests.js';
 import EventCard, { DateBlock, LAYER_LABEL } from '../components/EventCard.jsx';
 import { CheckIcon, SearchIcon } from '../components/Icons.jsx';
@@ -75,6 +76,12 @@ export default function Dashboard() {
   const [clubs, setClubs] = useState(null);
   const [interestGroups, setInterestGroups] = useState([]);
   const [teamPosts, setTeamPosts] = useState(0);
+  // Recent events you joined and haven't said whether you went to.
+  const [checkins, setCheckins] = useState([]);
+
+  useEffect(() => {
+    request('/api/profile/checkins').then((d) => setCheckins(d.checkins)).catch(() => {});
+  }, []);
 
   useEffect(() => {
     request('/api/events').then(setData).catch((err) => setError(err.message));
@@ -135,6 +142,21 @@ export default function Dashboard() {
         <SearchIcon size={20} />
         <span>Search events, clubs and intramurals</span>
       </Link>
+
+      {checkins.length > 0 && (
+        <section className="panel checkin-panel" aria-labelledby="checkin-title">
+          <h2 id="checkin-title" className="section-label">
+            How did it go?{checkins.length > 1 && <span className="muted"> · {checkins.length} events</span>}
+          </h2>
+          <CheckIn
+            key={checkins[0].event.id}
+            eventId={checkins[0].event.id}
+            title={checkins[0].event.title}
+            hadGroup={checkins[0].hadGroup}
+            onDone={() => setCheckins((list) => list.slice(1))}
+          />
+        </section>
+      )}
 
       {spotlight && <Spotlight {...spotlight} now={now} />}
 

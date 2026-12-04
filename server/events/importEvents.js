@@ -11,7 +11,8 @@ import { fetchAthleticsEvents } from './sources/athletics.js';
 import { fetchClubEvents } from './sources/clubs.js';
 
 const DAYS_AHEAD = 120;
-const KEEP_PAST_DAYS = 30;
+// Past events are kept for a term, so the stats page can count who joined them.
+const KEEP_PAST_DAYS = 180;
 const MIN_BUILDINGS = 50;
 
 const SOURCES = {
