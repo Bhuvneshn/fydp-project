@@ -14,7 +14,8 @@
     "import:buildings": "node --env-file-if-exists=.env server/events/importBuildings.js",
     "import:events": "node --env-file-if-exists=.env server/events/importEvents.js",
     "import:all": "npm run scrape:clubs && npm run import:events",
-    "send:reminders": "node --env-file-if-exists=.env server/scripts/sendReminders.js"
+    "send:reminders": "node --env-file-if-exists=.env server/scripts/sendReminders.js",
+    "spot-check": "node --env-file-if-exists=.env server/events/spotCheck.js"
   },
   "keywords": [],
   "author": "",

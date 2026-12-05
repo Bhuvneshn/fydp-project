@@ -66,10 +66,10 @@ Set these in the Vercel project's environment variables:
 | `SESSION_SECRET` | A long random string (`node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`) |
 | `CRON_SECRET` | Another long random string; Vercel sends it with its scheduled calls |
 | `APP_URL` | The site's address, for links in emails |
-| `ADMIN_EMAILS` | The team's emails, for the reports page and import alerts |
+| `ADMIN_EMAILS` | The team's emails, for the reports and stats pages, import alerts and spot-check emails |
 | `SMTP_USER`, `SMTP_PASS` (or `RESEND_API_KEY`, `EMAIL_FROM`) and `REQUIRE_EMAIL_VERIFICATION` | Once email sending is set up |
 
-`vercel.json` schedules two jobs: importing events at 09:00 UTC and sending reminders at 13:00 UTC (8 am in Waterloo during standard time). On Vercel's free plan cron jobs run once a day, so reminders arrive some time in the 24 hours before an event. Both are at `/api/cron/*` and need `Authorization: Bearer $CRON_SECRET`.
+`vercel.json` schedules two jobs: importing events at 09:00 UTC and sending reminders at 13:00 UTC (8 am in Waterloo during standard time). On Vercel's free plan cron jobs run once a day, so reminders arrive some time in the 24 hours before an event. Both are at `/api/cron/*` and need `Authorization: Bearer $CRON_SECRET`. The reminders job also runs the daily spot check (see Sources).
 
 ## Clubs directory
 
@@ -109,7 +109,11 @@ The map uses MapLibre GL with OpenFreeMap's free styles, so no Mapbox token is n
 | Warriors Athletics | Varsity games with results, tickets, streams | `athletics.uwaterloo.ca/services/responsive-calendar.ashx` (month JSON) |
 | Buildings | ~200 building codes + coordinates | `portalapi2.uwaterloo.ca/v2/map/Buildings` (UW campus map API) |
 
-Venues are matched to buildings by leading code ("MC 4060", "E2 - …"), aliases ("The Bomber" → SLC, "Carl Totzke Court" → PAC) and building names. Off-campus events stay in the list without a pin. Upcoming events a source stops listing are removed on the next import; past events are kept for 30 days.
+Venues are matched to buildings by leading code ("MC 4060", "E2 - …"), aliases ("The Bomber" → SLC, "Carl Totzke Court" → PAC) and building names. Off-campus events stay in the list without a pin. Upcoming events a source stops listing are removed on the next import; past events are kept for 180 days, for the stats page.
+
+### Spot check (`npm run spot-check`)
+
+Once a day, `server/events/spotCheck.js` opens the original listing for 12 upcoming imported events (those not checked for longest first) and checks the page still has the title and the date. UWaterloo and WUSA pages are checked for both. The Athletics site draws its game pages with JavaScript, so for those it only checks the page loads. Results go in the `event_spot_checks` table, problems are emailed to `ADMIN_EMAILS`, and the last 7 days show on `/stats`. It never changes events; someone has to look.
 
 ## Intramurals
 
