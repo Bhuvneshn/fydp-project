@@ -3,6 +3,7 @@
 import { Router } from 'express';
 import { sendReminders } from './events/notify.js';
 import { importEvents } from './events/importEvents.js';
+import { runSpotCheck } from './events/spotCheck.js';
 
 export const cronRouter = Router();
 
@@ -12,8 +13,10 @@ cronRouter.use((req, res, next) => {
   next();
 });
 
+// Once a day: reminders, then the spot check of a few events against their original listing.
 cronRouter.get('/reminders', async (req, res) => {
-  res.json({ sent: await sendReminders() });
+  const sent = await sendReminders();
+  res.json({ sent, spotCheck: await runSpotCheck() });
 });
 
 // Refreshes events from WUSA, the UWaterloo calendars and Warriors Athletics.

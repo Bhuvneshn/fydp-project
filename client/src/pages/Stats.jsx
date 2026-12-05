@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { request } from '../api.js';
+import { formatLongDate } from '../eventTime.js';
 
 const pct = (part, whole) => (whole ? `${Math.round((part / whole) * 100)}%` : '–');
 
@@ -20,6 +21,39 @@ function Funnel({ title, steps }) {
           </li>
         ))}
       </ol>
+    </section>
+  );
+}
+
+const SPOT_STATUS = { mismatch: "Doesn't match", gone: 'Listing gone', error: "Couldn't check" };
+
+// Each day a few imported events are opened on their original site and compared with what we show.
+function SpotChecks({ spot }) {
+  return (
+    <section className="detail-section">
+      <h2>Event spot checks</h2>
+      <p className="muted small-text">
+        Every day, a few upcoming events are opened on their original site to check the title and date still match.
+        {spot.lastAt ? ` Last run ${formatLongDate(spot.lastAt)}.` : ' No runs yet.'}
+      </p>
+      <ul className="stat-tiles">
+        <li><strong>{spot.checked}</strong><span>checked in the last 7 days</span></li>
+        <li><strong>{pct(spot.ok, spot.checked)}</strong><span>matched</span></li>
+      </ul>
+      {spot.problems.length > 0 && (
+        <ul className="profile-list spot-problems">
+          {spot.problems.map((p) => (
+            <li key={p.id} className="profile-item">
+              <span>
+                <strong>{p.stillListed ? <Link to={`/events/${encodeURIComponent(p.eventId)}`}>{p.title}</Link> : p.title}</strong>
+                <span className="muted small-text">
+                  {SPOT_STATUS[p.status]}: {p.detail} · <a href={p.url} target="_blank" rel="noreferrer">Original listing</a>
+                </span>
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
     </section>
   );
 }
@@ -58,6 +92,8 @@ export default function Stats() {
           <li><strong>{t.hosted}</strong><span>student-run events stored</span></li>
         </ul>
       </section>
+
+      <SpotChecks spot={data.spotCheck} />
 
       <section className="detail-section">
         <h2>Recent events</h2>
