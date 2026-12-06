@@ -2,7 +2,7 @@ import { randomBytes } from 'node:crypto';
 import { Router } from 'express';
 import { db, lockUser } from '../db.js';
 import { requireVerified } from '../auth.js';
-import { HOSTED_CATEGORIES, MAX_UPCOMING_HOSTED, validateHostedEvent } from './hosted.js';
+import { HOSTED_CATEGORIES, MAX_GROUP, MAX_UPCOMING_HOSTED, MIN_GROUP, validateHostedEvent } from './hosted.js';
 import { buddyState, optIn, optOut } from './buddies.js';
 
 export const eventsRouter = Router();
@@ -55,6 +55,7 @@ export function toEvent(row, { full = false, userId } = {}) {
     host: row.host_email ? handleOf(row.host_email) : null,
     isHost: row.host_user_id != null && row.host_user_id === userId,
     capacity: row.capacity,
+    firstYearsOnly: Boolean(row.first_years_only),
     goingCount: row.going_count,
     going: Boolean(row.going),
     saved: Boolean(row.saved),
@@ -88,6 +89,7 @@ eventsRouter.get('/', async (req, res) => {
 eventsRouter.get('/host-options', async (req, res) => {
   res.json({
     categories: HOSTED_CATEGORIES,
+    groupSize: { min: MIN_GROUP, max: MAX_GROUP },
     buildings: await db.prepare('SELECT code, name, lat, lng FROM buildings ORDER BY code').all(),
   });
 });
@@ -109,9 +111,9 @@ eventsRouter.post('/', async (req, res) => {
 
     await db.prepare(
       `INSERT INTO events (id, source, title, description, start_at, end_at, location, building_code,
-                           organizer, categories, imported_at, host_user_id, capacity)
+                           organizer, categories, imported_at, host_user_id, capacity, extra, first_years_only)
        VALUES (:id, 'student', :title, :description, :start_at, :end_at, :location, :building_code,
-               :organizer, :categories, :created_at, :host_user_id, :capacity)`
+               :organizer, :categories, :created_at, :host_user_id, :capacity, :extra, :first_years_only)`
     ).run({ ...values, id, organizer: handleOf(email), created_at: new Date().toISOString(), host_user_id: userId });
     await db.prepare('INSERT INTO event_rsvps (event_id, user_id) VALUES (?, ?)').run(id, userId);
     return false;
@@ -146,8 +148,11 @@ eventsRouter.delete('/:id', async (req, res) => {
 });
 
 // Returns [status, error] if the user can't join this event, else null.
-function joinError(row) {
+function joinError(row, user) {
   if (new Date(row.end_at ?? row.start_at) < new Date()) return [400, 'This event has ended.'];
+  if (row.first_years_only && !row.going && user.year !== 1) {
+    return [403, 'This event is for first-years only. If you are one, add your year on your profile.'];
+  }
   if (!row.going && row.capacity != null && row.going_count >= row.capacity) return [409, 'This event is full.'];
   return null;
 }
@@ -163,7 +168,8 @@ eventsRouter.post('/:id/rsvp', async (req, res) => {
     await lockEvent.get(req.params.id);
     const row = await findEvent(req.params.id, userId);
     if (!row) return [404, 'Event not found.'];
-    const error = joinError(row);
+    const user = await db.prepare('SELECT year FROM users WHERE id = ?').get(userId);
+    const error = joinError(row, user);
     if (!error) await addRsvp.run(row.id, userId);
     return error;
   });
