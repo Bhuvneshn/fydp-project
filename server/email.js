@@ -1,23 +1,38 @@
 import crypto from 'node:crypto';
 import bcrypt from 'bcryptjs';
+import nodemailer from 'nodemailer';
 import { db, lockUser } from './db.js';
 
-// One-time verification codes sent during registration, emailed with Resend (resend.com).
-// Without RESEND_API_KEY the code is printed to the server console instead, which is enough
-// for local development.
+// One-time verification codes sent during registration. They're emailed from a Gmail account
+// (SMTP_USER and SMTP_PASS, an app password) or with Resend (RESEND_API_KEY). With neither, the
+// code is printed to the server console instead, which is enough for local development.
 
 const CODE_TTL_MS = 10 * 60 * 1000;
 const RESEND_AFTER_MS = 60 * 1000;
 export const MAX_ATTEMPTS = 5;
 
-const { RESEND_API_KEY } = process.env;
-const EMAIL_FROM = process.env.EMAIL_FROM || 'UWClubs <onboarding@resend.dev>';
+const { RESEND_API_KEY, SMTP_USER, SMTP_PASS } = process.env;
+
+// Gmail by default; SMTP_HOST and SMTP_PORT point it at another mail server.
+const smtpPort = Number(process.env.SMTP_PORT || 465);
+const smtp =
+  SMTP_USER && SMTP_PASS
+    ? nodemailer.createTransport({
+        host: process.env.SMTP_HOST || 'smtp.gmail.com',
+        port: smtpPort,
+        secure: smtpPort === 465,
+        auth: { user: SMTP_USER, pass: SMTP_PASS },
+      })
+    : null;
+
+const EMAIL_FROM =
+  process.env.EMAIL_FROM || (smtp ? `UWClubs <${SMTP_USER}>` : 'UWClubs <onboarding@resend.dev>');
 
 export const requireEmailVerification =
   process.env.REQUIRE_EMAIL_VERIFICATION === 'true';
 
-if (requireEmailVerification && !RESEND_API_KEY) {
-  throw new Error('REQUIRE_EMAIL_VERIFICATION needs RESEND_API_KEY, or nobody could receive a code.');
+if (requireEmailVerification && !smtp && !RESEND_API_KEY) {
+  throw new Error('REQUIRE_EMAIL_VERIFICATION needs SMTP_USER and SMTP_PASS, or RESEND_API_KEY, or nobody could receive a code.');
 }
 
 // Thrown when a code can't be issued; status is the HTTP status to answer with.
@@ -84,20 +99,24 @@ export async function checkVerificationCode(userId, code) {
 }
 
 async function sendVerificationEmail(to, code) {
-  if (!RESEND_API_KEY) {
+  const message = {
+    from: EMAIL_FROM,
+    to,
+    subject: `${code} is your UWClubs code`,
+    text: `Your UWClubs verification code is ${code}.\n\nIt expires in 10 minutes. If you didn't sign up for UWClubs, you can ignore this email.`,
+    html: `<p>Your UWClubs verification code is</p><p style="font-size:28px;font-weight:700;letter-spacing:4px">${code}</p><p>It expires in 10 minutes. If you didn't sign up for UWClubs, you can ignore this email.</p>`,
+  };
+
+  if (smtp) {
+    await smtp.sendMail(message);
+  } else if (RESEND_API_KEY) {
+    const res = await fetch('https://api.resend.com/emails', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${RESEND_API_KEY}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ...message, to: [to] }),
+    });
+    if (!res.ok) throw new Error(`Resend answered ${res.status}: ${await res.text()}`);
+  } else {
     console.log(`[email] Verification code for ${to}: ${code}`);
-    return;
   }
-  const res = await fetch('https://api.resend.com/emails', {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${RESEND_API_KEY}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      from: EMAIL_FROM,
-      to: [to],
-      subject: `${code} is your UWClubs code`,
-      text: `Your UWClubs verification code is ${code}.\n\nIt expires in 10 minutes. If you didn't sign up for UWClubs, you can ignore this email.`,
-      html: `<p>Your UWClubs verification code is</p><p style="font-size:28px;font-weight:700;letter-spacing:4px">${code}</p><p>It expires in 10 minutes. If you didn't sign up for UWClubs, you can ignore this email.</p>`,
-    }),
-  });
-  if (!res.ok) throw new Error(`Resend answered ${res.status}: ${await res.text()}`);
 }
