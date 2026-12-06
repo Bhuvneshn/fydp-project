@@ -38,6 +38,13 @@ export const UsersIcon = (p) => (
 export const BookmarkIcon = ({ filled, ...p }) => (
   <Icon {...p}><path d="M6 4h12v17l-6-4-6 4z" fill={filled ? 'currentColor' : 'none'} /></Icon>
 );
+export const HomeIcon = (p) => <Icon {...p}><path d="M4 10.5L12 4l8 6.5V20h-5v-6H9v6H4z" /></Icon>;
+export const CalendarIcon = (p) => (
+  <Icon {...p}><rect x="4" y="5" width="16" height="15" rx="2" /><path d="M4 10h16M9 3v4M15 3v4" /></Icon>
+);
+export const BallIcon = (p) => (
+  <Icon {...p}><circle cx="12" cy="12" r="8" /><path d="M4.5 9.5c3 1 12 1 15 0M4.5 14.5c3-1 12-1 15 0M12 4v16" /></Icon>
+);
 export const UserIcon = (p) => <Icon {...p}><circle cx="12" cy="8" r="4" /><path d="M4 21c1-4 4.2-6 8-6s7 2 8 6" /></Icon>;
 export const MoonIcon = (p) => <Icon {...p}><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z" /></Icon>;
 export const SunIcon = (p) => (
