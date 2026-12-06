@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, useNavigate } from 'react-router';
+import { Link, useNavigate, useSearchParams } from 'react-router';
 import { request } from '../api.js';
 import CampusMap from '../components/CampusMap.jsx';
 import { BackIcon } from '../components/Icons.jsx';
@@ -16,6 +16,9 @@ function nextHour(offset = 1) {
 export default function HostEvent() {
   const navigate = useNavigate();
   const [options, setOptions] = useState(null);
+  const [params] = useSearchParams();
+  const [clubs, setClubs] = useState([]);
+  const [clubId, setClubId] = useState(params.get('club') ?? '');
   const [category, setCategory] = useState('Study session');
   const [buildingCode, setBuildingCode] = useState('DC');
   const [groupSize, setGroupSize] = useState(6);
@@ -25,6 +28,8 @@ export default function HostEvent() {
 
   useEffect(() => {
     request('/api/events/host-options').then(setOptions).catch((err) => setError(err.message));
+    // Clubs this student is a verified exec for, so they can post as the club.
+    request('/api/clubs/mine').then((d) => setClubs(d.clubs)).catch(() => {});
   }, []);
 
   async function submit(e) {
@@ -32,7 +37,7 @@ export default function HostEvent() {
     setBusy(true);
     setError('');
     try {
-      const body = { ...Object.fromEntries(new FormData(e.currentTarget)), category, buildingCode, groupSize, firstYearsOnly };
+      const body = { ...Object.fromEntries(new FormData(e.currentTarget)), category, buildingCode, groupSize, firstYearsOnly, clubId: clubId || undefined };
       const { event } = await request('/api/events', body);
       navigate(`/events/${encodeURIComponent(event.id)}`, { replace: true });
     } catch (err) {
@@ -61,6 +66,15 @@ export default function HostEvent() {
 
       <div className="host-layout">
         <form className="form host-form" onSubmit={submit}>
+          {clubs.length > 0 && (
+            <label className="field"><span>Post as</span>
+              <select value={clubId} onChange={(e) => setClubId(e.target.value)}>
+                <option value="">Yourself</option>
+                {clubs.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+              </select>
+            </label>
+          )}
+
           <label className="field"><span>Event name</span>
             <input name="title" maxLength={100} placeholder="e.g. CS 135 midterm study session" required autoFocus />
           </label>

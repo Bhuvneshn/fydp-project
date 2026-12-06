@@ -52,8 +52,10 @@ export default function EventDetail() {
           {event.beginnerFriendly && <span className="tag">Beginner friendly</span>}
         </div>
         <h1>{event.title}</h1>
-        {(event.host || event.organizer) && (
-          <p className="hosted">Hosted by <strong>{event.host ?? event.organizer}</strong></p>
+        {(event.host || event.organizer || event.club) && (
+          <p className="hosted">
+            Hosted by <strong>{event.club ? <Link to={`/clubs/${event.club.id}`}>{event.club.name}</Link> : event.host ?? event.organizer}</strong>
+          </p>
         )}
       </header>
 
