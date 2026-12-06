@@ -21,6 +21,10 @@ if (!sessionSecret) {
   throw new Error('SESSION_SECRET must be set in production.');
 }
 
+// Hosts like Render and Railway sit behind a proxy that handles HTTPS. Trusting it lets the
+// secure session cookie be set in production; without it nobody could stay logged in.
+if (isProd) app.set('trust proxy', 1);
+
 app.use(express.json());
 // Sessions only matter for the API; static files shouldn't touch the session table.
 app.use(
