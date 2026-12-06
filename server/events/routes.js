@@ -20,11 +20,12 @@ export const SOURCE_LAYERS = { wusa: 'campus', uwaterloo: 'campus', athletics: '
 
 const handleOf = (email) => email.split('@')[0];
 
-// :me is the signed-in user, for "am I going".
+// :me is the signed-in user, for "am I going" and "have I saved it".
 const SELECT = `
   SELECT e.*, b.name AS building_name, b.lat, b.lng, h.email AS host_email,
          (SELECT COUNT(*) FROM event_rsvps r WHERE r.event_id = e.id) AS going_count,
-         EXISTS (SELECT 1 FROM event_rsvps r WHERE r.event_id = e.id AND r.user_id = :me) AS going
+         EXISTS (SELECT 1 FROM event_rsvps r WHERE r.event_id = e.id AND r.user_id = :me) AS going,
+         EXISTS (SELECT 1 FROM saved_events s WHERE s.event_id = e.id AND s.user_id = :me) AS saved
   FROM events e
   LEFT JOIN buildings b ON b.code = e.building_code
   LEFT JOIN users h ON h.id = e.host_user_id
@@ -56,6 +57,7 @@ export function toEvent(row, { full = false, userId } = {}) {
     capacity: row.capacity,
     goingCount: row.going_count,
     going: Boolean(row.going),
+    saved: Boolean(row.saved),
   };
   if (full) event.description = row.description;
   return event;
@@ -198,4 +200,20 @@ eventsRouter.delete('/:id/buddy', async (req, res) => {
   if (!row) return res.status(404).json({ error: 'Event not found.' });
   await optOut(row.id, userId);
   res.json({ pairing: await buddyState(row.id, userId, row.start_at, row.all_day) });
+});
+
+// Save an event for later without joining it. Saving twice is a no-op.
+eventsRouter.post('/:id/save', async (req, res) => {
+  const { changes } = await db
+    .prepare('INSERT INTO saved_events (user_id, event_id) SELECT ?, id FROM events WHERE id = ? ON CONFLICT DO NOTHING')
+    .run(req.session.userId, req.params.id);
+  if (changes === 0 && !(await db.prepare('SELECT 1 FROM events WHERE id = ?').get(req.params.id))) {
+    return res.status(404).json({ error: 'Event not found.' });
+  }
+  res.json({ saved: true });
+});
+
+eventsRouter.delete('/:id/save', async (req, res) => {
+  await db.prepare('DELETE FROM saved_events WHERE user_id = ? AND event_id = ?').run(req.session.userId, req.params.id);
+  res.json({ saved: false });
 });

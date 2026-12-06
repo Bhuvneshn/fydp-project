@@ -166,6 +166,14 @@ CREATE TABLE IF NOT EXISTS team_responses (
   UNIQUE (post_id, user_id)
 );
 
+-- Events a student saved for later, without joining (see server/events/routes.js).
+CREATE TABLE IF NOT EXISTS saved_events (
+  user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  event_id   TEXT    NOT NULL REFERENCES events(id) ON DELETE CASCADE,
+  created_at TEXT COLLATE "C" NOT NULL DEFAULT now_iso(),
+  PRIMARY KEY (user_id, event_id)
+);
+
 -- Blocks (see server/moderation.js): a blocked student is never paired with the blocker again.
 CREATE TABLE IF NOT EXISTS user_blocks (
   blocker_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -201,7 +209,7 @@ DECLARE
 BEGIN
   FOREACH t IN ARRAY ARRAY['users', 'verification_codes', 'sessions', 'clubs', 'buildings', 'events',
                            'event_rsvps', 'event_buddies', 'team_posts', 'team_responses', 'user_blocks',
-                           'reports'] LOOP
+                           'reports', 'saved_events'] LOOP
     EXECUTE format('ALTER TABLE %I ENABLE ROW LEVEL SECURITY', t);
     FOR p IN SELECT policyname FROM pg_policies WHERE schemaname = 'public' AND tablename = t LOOP
       EXECUTE format('DROP POLICY %I ON %I', p.policyname, t);

@@ -5,7 +5,7 @@ import { useAuth } from '../auth.jsx';
 import CampusMap from '../components/CampusMap.jsx';
 import ReportForm from '../components/ReportForm.jsx';
 import { DateBlock, LayerTag } from '../components/EventCard.jsx';
-import { BackIcon, CheckIcon, ExternalIcon, ShareIcon, UsersIcon } from '../components/Icons.jsx';
+import { BackIcon, BookmarkIcon, CheckIcon, ExternalIcon, ShareIcon, UsersIcon } from '../components/Icons.jsx';
 import { dateKey, eventStatus, formatEventWhen, formatLongDate, formatTime, formatTimeRange } from '../eventTime.js';
 import { yearLabel } from '../profile.js';
 
@@ -34,7 +34,10 @@ export default function EventDetail() {
     <article className="event-detail">
       <div className="detail-toolbar">
         <Link to="/events" className="back"><BackIcon />Events</Link>
-        <ShareButton title={event.title} />
+        <span className="toolbar-actions">
+          <SaveButton event={event} onChange={setEvent} />
+          <ShareButton title={event.title} />
+        </span>
       </div>
 
       <header className="detail-title">
@@ -154,6 +157,29 @@ function ReportEvent({ eventId }) {
         <button type="button" className="link-btn danger" onClick={() => setOpen(true)}>Report this event</button>
       )}
     </section>
+  );
+}
+
+function SaveButton({ event, onChange }) {
+  const [busy, setBusy] = useState(false);
+
+  async function toggle() {
+    setBusy(true);
+    try {
+      const { saved } = await send(`/api/events/${encodeURIComponent(event.id)}/save`, event.saved ? 'DELETE' : 'POST');
+      onChange((e) => ({ ...e, saved }));
+    } catch {
+      // Leave the button as it was; the next try will show any real problem.
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <button type="button" className="btn btn-secondary btn-pill" aria-pressed={event.saved} disabled={busy} onClick={toggle}>
+      <BookmarkIcon size={16} filled={event.saved} />
+      <span>{event.saved ? 'Saved' : 'Save'}</span>
+    </button>
   );
 }
 

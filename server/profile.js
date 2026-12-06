@@ -1,4 +1,4 @@
-// The profile page: your name, year and program, what you're going to, and who you're paired with.
+// The profile page: your name, year and program, what you're going to or saved, and who you're paired with.
 import { Router } from 'express';
 import { db } from './db.js';
 import { publicUser, requireVerified } from './auth.js';
@@ -44,8 +44,16 @@ profileRouter.get('/', async (req, res) => {
        ORDER BY e.start_at`
     )
     .all(params);
+  const saved = await db
+    .prepare(
+      `SELECT e.* FROM saved_events s JOIN events e ON e.id = s.event_id
+       WHERE s.user_id = :me AND COALESCE(e.end_at, e.start_at) >= :now
+       ORDER BY e.start_at`
+    )
+    .all(params);
   res.json({
     going: going.map((r) => ({ ...eventSummary(r), hosting: r.hosting })),
+    saved: saved.map(eventSummary),
     buddies: buddies.map((r) => ({
       event: eventSummary(r),
       buddy: { handle: handleOf(r.buddy_email), email: r.buddy_email, name: r.buddy_first_name, year: r.buddy_year },
