@@ -3,6 +3,7 @@ import bcrypt from 'bcryptjs';
 import { db } from './db.js';
 import { isUWaterlooEmail, normalizeEmail, validatePassword } from './validation.js';
 import {
+  CodeError,
   checkVerificationCode,
   issueVerificationCode,
   requireEmailVerification,
@@ -24,6 +25,30 @@ export function requireAuth(req, res, next) {
     return res.status(401).json({ error: 'Not logged in.' });
   }
   next();
+}
+
+// Everything except logging in and verifying needs a verified email, once verification is on.
+// The answer is kept in the session, so this only reads the database until you're verified.
+export async function requireVerified(req, res, next) {
+  if (!req.session.userId) return res.status(401).json({ error: 'Not logged in.' });
+  if (!requireEmailVerification || req.session.emailVerified) return next();
+  const user = await findUserById.get(req.session.userId);
+  if (!user) return res.status(401).json({ error: 'Not logged in.' });
+  if (!user.email_verified) return res.status(403).json({ error: 'Verify your email first.' });
+  req.session.emailVerified = true;
+  next();
+}
+
+// Sends the code, or answers with why it couldn't be sent. Returns whether it was sent.
+async function sendCode(user, res) {
+  try {
+    await issueVerificationCode(user);
+    return true;
+  } catch (err) {
+    if (!(err instanceof CodeError)) throw err;
+    res?.status(err.status).json({ error: err.message });
+    return false;
+  }
 }
 
 authRouter.post('/register', async (req, res) => {
@@ -48,7 +73,8 @@ authRouter.post('/register', async (req, res) => {
     .get(email, passwordHash);
   if (!user) return res.status(409).json({ error: EMAIL_TAKEN });
 
-  await issueVerificationCode(user);
+  // If the email fails, the account still exists and the verify page can resend it.
+  await sendCode(user);
 
   req.session.regenerate((err) => {
     if (err) return res.status(500).json({ error: 'Session error.' });
@@ -97,12 +123,12 @@ authRouter.get('/me', requireAuth, async (req, res) => {
 authRouter.post('/verify', requireAuth, async (req, res) => {
   const error = await checkVerificationCode(req.session.userId, req.body.code);
   if (error) return res.status(400).json({ error });
+  req.session.emailVerified = true;
   res.json({ user: publicUser(await findUserById.get(req.session.userId)) });
 });
 
 authRouter.post('/resend-code', requireAuth, async (req, res) => {
   const user = await findUserById.get(req.session.userId);
   if (user.email_verified) return res.status(400).json({ error: 'Email already verified.' });
-  await issueVerificationCode(user);
-  res.json({ ok: true });
+  if (await sendCode(user, res)) res.json({ ok: true });
 });

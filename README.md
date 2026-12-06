@@ -15,7 +15,7 @@ client/            React app
   src/App.jsx      Routes + redirect guards
 server/            Express API
   auth.js          /api/auth routes
-  email.js         One-time code scaffolding
+  email.js         Verification codes, emailed with Resend
   validation.js    @uwaterloo.ca check
   clubs/
     scrapeWusa.js  Imports clubs from clubs.wusa.ca
@@ -134,13 +134,13 @@ It is enforced server-side on both `/api/auth/register` and `/api/auth/login`; t
 | POST/DELETE | `/api/teams/:id/responses` | Request to join / withdraw            |
 | PATCH  | `/api/teams/:id/responses/:rid` | Owner: accept or decline            |
 
-## Email verification (scaffolding)
+## Email verification
 
-On registration a 6-digit one-time code is generated, hashed, and stored with a 10-minute expiry and a 5-attempt limit (`server/email.js`).
-**No email is actually sent yet** — `sendVerificationEmail()` just prints the code to the server console.
+On registration a 6-digit one-time code is generated, hashed, and stored with a 10-minute expiry and a 5-attempt limit (`server/email.js`), then emailed with [Resend](https://resend.com). A new code can be requested once a minute. Without `RESEND_API_KEY`, the code is printed to the server console instead, which is all you need locally.
 
-To turn it on:
+To require verification:
 
-1. Implement `sendVerificationEmail()` in `server/email.js` with a provider (Resend, SES, SendGrid, or SMTP via nodemailer).
-2. Set `REQUIRE_EMAIL_VERIFICATION=true`. New users are then sent to `/verify` after registering/logging in.
-3. When you add protected API routes, also check `email_verified` server-side (the frontend redirect alone isn't enforcement).
+1. Create a Resend API key and verify a sending domain, then set `RESEND_API_KEY` and `EMAIL_FROM` (for example `UWClubs <hello@yourdomain.com>`). Resend's default test sender only delivers to the account owner's own address.
+2. Set `REQUIRE_EMAIL_VERIFICATION=true`. The server refuses to start without a key, since nobody could get a code.
+
+Students are then sent to `/verify` after registering or logging in, and every clubs, events and teams API route answers 403 until their email is verified (`requireVerified` in `server/auth.js`).
