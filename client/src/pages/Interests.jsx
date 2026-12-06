@@ -2,11 +2,12 @@ import { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 import { request, send } from '../api.js';
 import { useAuth } from '../auth.jsx';
+import SignupSteps from '../components/SignupSteps.jsx';
 
 // Picked after signing up (and changeable later from the profile): at least 3 interests, so Home
 // can put the right events and clubs first.
 export default function Interests() {
-  const { user, setUser } = useAuth();
+  const { user, setUser, verificationRequired } = useAuth();
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const editing = params.has('edit');
@@ -46,6 +47,7 @@ export default function Interests() {
 
   return (
     <div className="auth-form interests">
+      {!editing && <SignupSteps current="Interests" verify={verificationRequired} />}
       <div className="auth-head">
         <h1>What are you into?</h1>
         <p className="lede">Pick at least {options.min}. We'll put events and clubs you'll like first.</p>
