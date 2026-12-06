@@ -16,8 +16,15 @@ const findUserById = db.prepare('SELECT * FROM users WHERE id = ?');
 
 const EMAIL_TAKEN = 'An account with that email already exists.';
 
-function publicUser(user) {
-  return { id: user.id, email: user.email, emailVerified: Boolean(user.email_verified) };
+export function publicUser(user) {
+  return {
+    id: user.id,
+    email: user.email,
+    emailVerified: Boolean(user.email_verified),
+    firstName: user.first_name,
+    year: user.year,
+    program: user.program,
+  };
 }
 
 export function requireAuth(req, res, next) {

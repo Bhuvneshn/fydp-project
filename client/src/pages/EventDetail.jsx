@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { request, send } from '../api.js';
+import { useAuth } from '../auth.jsx';
 import CampusMap from '../components/CampusMap.jsx';
 import { DateBlock, LayerTag } from '../components/EventCard.jsx';
 import { BackIcon, CheckIcon, ExternalIcon, ShareIcon, UsersIcon } from '../components/Icons.jsx';
 import { dateKey, eventStatus, formatEventWhen, formatLongDate, formatTime, formatTimeRange } from '../eventTime.js';
+import { yearLabel } from '../profile.js';
 
 export default function EventDetail() {
   const { id } = useParams();
@@ -124,7 +126,10 @@ export default function EventDetail() {
             <div className="guests">
               {event.attendees.length > 0 && <Avatars handles={event.attendees} />}
               <span>
-                <strong>{event.goingCount} going</strong>
+                <strong>
+                  {event.goingCount} going
+                  {event.firstYearCount > 0 && ` · ${plural(event.firstYearCount, 'first-year')}`}
+                </strong>
                 <span className="muted">
                   {event.goingCount === 0 ? 'Be the first to join.' : event.going && event.goingCount === 1 ? "You're the first. Share it with friends." : ''}
                 </span>
@@ -179,6 +184,7 @@ const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 // "Pair me with someone": for students going alone. Shown to everyone, but only
 // switchable once you've joined the event.
 function BuddyCard({ event, onChange }) {
+  const { user } = useAuth();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const { pairing } = event;
@@ -233,7 +239,10 @@ function BuddyCard({ event, onChange }) {
 
       {pairing.buddy ? (
         <div className="buddy-status" role="status">
-          <p><CheckIcon size={14} /> You're paired with <strong>{pairing.buddy.handle}</strong></p>
+          <p>
+            <CheckIcon size={14} /> You're paired with <strong>{pairing.buddy.name ?? pairing.buddy.handle}</strong>
+            {pairing.buddy.year && ` (${yearLabel(pairing.buddy.year)})`}
+          </p>
           <p className="small-text">
             Say hi at <a href={`mailto:${pairing.buddy.email}`}>{pairing.buddy.email}</a>
             {meetAt ? ` and meet outside ${place ?? 'the venue'} at ${meetAt}.` : '.'}
@@ -242,7 +251,9 @@ function BuddyCard({ event, onChange }) {
       ) : pairing.optedIn ? (
         <div className="buddy-status" role="status">
           <p>Looking for a buddy</p>
-          <p className="small-text">We'll pair you as soon as someone else going alone turns this on.</p>
+          <p className="small-text">
+            We'll pair you as soon as {user.year === 1 ? 'another first-year' : 'someone else'} going alone turns this on.
+          </p>
         </div>
       ) : (
         pairing.waitingCount > 0 && (
