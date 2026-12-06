@@ -1,0 +1,113 @@
+import { useEffect, useState } from 'react';
+import { Link } from 'react-router';
+import { request, send } from '../api.js';
+import { useAuth } from '../auth.jsx';
+import { DateBlock } from '../components/EventCard.jsx';
+import { formatCardWhen } from '../eventTime.js';
+import { YEARS, yearLabel } from '../profile.js';
+
+export default function Profile() {
+  const { user, setUser } = useAuth();
+  const [data, setData] = useState(null);
+  const [error, setError] = useState('');
+  const [saved, setSaved] = useState(false);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    request('/api/profile').then(setData).catch((err) => setError(err.message));
+  }, []);
+
+  async function save(e) {
+    e.preventDefault();
+    setBusy(true);
+    setError('');
+    setSaved(false);
+    try {
+      const { user: updated } = await send('/api/profile', 'PUT', Object.fromEntries(new FormData(e.currentTarget)));
+      setUser(updated);
+      setSaved(true);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="profile">
+      <div className="page-head">
+        <div>
+          <h1>{user.firstName ? `Hi, ${user.firstName}` : 'Your profile'}</h1>
+          <p>{user.email}</p>
+        </div>
+      </div>
+
+      <div className="host-layout">
+        <form className="form host-form" onSubmit={save} onChange={() => setSaved(false)}>
+          <label className="field"><span>First name</span>
+            <input name="firstName" maxLength={40} defaultValue={user.firstName ?? ''} autoComplete="given-name" />
+          </label>
+          <div className="field-grid">
+            <label className="field"><span>Year</span>
+              <select name="year" defaultValue={user.year ?? ''}>
+                <option value="">Prefer not to say</option>
+                {YEARS.map(([y, label]) => <option key={y} value={y}>{label}</option>)}
+              </select>
+            </label>
+            <label className="field"><span>Program <span className="optional">(optional)</span></span>
+              <input name="program" maxLength={80} defaultValue={user.program ?? ''} placeholder="e.g. Software Engineering" />
+            </label>
+          </div>
+          <p className="small-text">Your buddy sees your first name and year. First-years are only paired with other first-years.</p>
+          {error && <p className="error" role="alert">{error}</p>}
+          <div className="form-actions">
+            <button type="submit" className="btn btn-primary btn-lg" disabled={busy}>{busy ? 'Saving…' : 'Save'}</button>
+            {saved && <span className="muted" role="status">Saved</span>}
+          </div>
+        </form>
+
+        <aside className="host-aside">
+          <h2 className="section-label">You're going to</h2>
+          {!data ? (
+            <p className="muted">Loading…</p>
+          ) : data.going.length === 0 ? (
+            <p className="panel tinted muted">Nothing yet. <Link to="/events">Find an event</Link>.</p>
+          ) : (
+            <ul className="profile-list">
+              {data.going.map((e) => (
+                <li key={e.id}>
+                  <Link to={`/events/${encodeURIComponent(e.id)}`} className="profile-item">
+                    <DateBlock date={e.startAt} size="sm" tone={e.layer} />
+                    <span>
+                      <strong>{e.title}</strong>
+                      <span className="muted">{formatCardWhen(e)}{e.hosting ? " · You're hosting" : ''}</span>
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+
+          <h2 className="section-label">Your buddies</h2>
+          {!data ? null : data.buddies.length === 0 ? (
+            <p className="panel tinted muted">When you're paired with someone for an event, they'll show up here.</p>
+          ) : (
+            <ul className="profile-list">
+              {data.buddies.map(({ event, buddy }) => (
+                <li key={event.id} className="profile-item">
+                  <DateBlock date={event.startAt} size="sm" tone={event.layer} />
+                  <span>
+                    <strong>{buddy.name ?? buddy.handle}{buddy.year ? ` · ${yearLabel(buddy.year)}` : ''}</strong>
+                    <span className="muted">
+                      <Link to={`/events/${encodeURIComponent(event.id)}`}>{event.title}</Link> · <a href={`mailto:${buddy.email}`}>{buddy.email}</a>
+                    </span>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </aside>
+      </div>
+    </div>
+  );
+}

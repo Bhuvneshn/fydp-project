@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router';
 import { request } from '../api.js';
+import { useAuth } from '../auth.jsx';
 import EventCard, { DateBlock, LAYER_LABEL } from '../components/EventCard.jsx';
 import { CheckIcon } from '../components/Icons.jsx';
 import { dayOfMonth, eventStatus, formatCardWhen, formatLongDate, formatRelativeStart, monthAbbr, weekdayShort } from '../eventTime.js';
@@ -66,6 +67,7 @@ function Spotlight({ event, label, now }) {
 }
 
 export default function Dashboard() {
+  const { user } = useAuth();
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
   const [clubCount, setClubCount] = useState(null);
@@ -96,7 +98,10 @@ export default function Dashboard() {
     <div className="home">
       <div className="home-greeting">
         <span className="muted">{formatLongDate(now)}</span>
-        <h1>Welcome back</h1>
+        <h1>{user.firstName ? `Welcome back, ${user.firstName}` : 'Welcome back'}</h1>
+        {!user.year && (
+          <Link to="/profile" className="text-link">Add your name and year to your profile</Link>
+        )}
       </div>
 
       {spotlight && <Spotlight {...spotlight} now={now} />}

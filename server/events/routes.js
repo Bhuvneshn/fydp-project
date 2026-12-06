@@ -124,13 +124,14 @@ eventsRouter.get('/:id', async (req, res) => {
   if (!row) return res.status(404).json({ error: 'Event not found.' });
   const rsvps = await db
     .prepare(
-      `SELECT u.email FROM event_rsvps r JOIN users u ON u.id = r.user_id
+      `SELECT u.email, u.year FROM event_rsvps r JOIN users u ON u.id = r.user_id
        WHERE r.event_id = ? ORDER BY r.created_at`
     )
     .all(row.id);
   const attendees = rsvps.map((a) => handleOf(a.email));
+  const firstYearCount = rsvps.filter((a) => a.year === 1).length;
   const pairing = await buddyState(row.id, userId, row.start_at, row.all_day);
-  res.json({ event: { ...toEvent(row, { full: true, userId }), attendees, pairing } });
+  res.json({ event: { ...toEvent(row, { full: true, userId }), attendees, firstYearCount, pairing } });
 });
 
 // Hosts cancel their own events.

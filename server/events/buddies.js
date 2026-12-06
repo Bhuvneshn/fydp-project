@@ -1,5 +1,6 @@
 // Buddy pairing: students going to an event alone opt in, and are matched two at a time,
-// first come first served. Matched buddies see each other's handle and email.
+// first come first served. First-years are only paired with other first-years, so someone new to
+// campus meets someone else who's new. Matched buddies see each other's name, year and email.
 import { db } from '../db.js';
 
 // Suggested meeting time, before the event starts.
@@ -8,11 +9,14 @@ export const MEET_MINUTES_BEFORE = 10;
 const handleOf = (email) => email.split('@')[0];
 
 const findRow = db.prepare('SELECT * FROM event_buddies WHERE event_id = ? AND user_id = ?');
-const oldestWaiting = db.prepare(
-  `SELECT user_id FROM event_buddies
-   WHERE event_id = ? AND user_id != ? AND buddy_user_id IS NULL
-   ORDER BY created_at, user_id LIMIT 1`
-);
+// Others waiting on this event who could be paired with :me: both first-years, or neither.
+const WAITING_FOR_ME = `
+  FROM event_buddies b JOIN users u ON u.id = b.user_id
+  WHERE b.event_id = :event AND b.user_id != :me AND b.buddy_user_id IS NULL
+    AND COALESCE(u.year = 1, false) = COALESCE((SELECT year = 1 FROM users WHERE id = :me), false)
+`;
+const nextWaiting = db.prepare(`SELECT b.user_id ${WAITING_FOR_ME} ORDER BY b.created_at, b.user_id LIMIT 1`);
+const countWaiting = db.prepare(`SELECT COUNT(*) AS n ${WAITING_FOR_ME}`);
 const setBuddy = db.prepare('UPDATE event_buddies SET buddy_user_id = ? WHERE event_id = ? AND user_id = ?');
 
 const lockEvent = db.prepare('SELECT pg_advisory_xact_lock(hashtext(?))');
@@ -27,7 +31,7 @@ function inTransaction(eventId, fn) {
 
 // Pair this (unmatched) user with whoever has been waiting longest, if anyone.
 async function match(eventId, userId) {
-  const other = await oldestWaiting.get(eventId, userId);
+  const other = await nextWaiting.get({ event: eventId, me: userId });
   if (!other) return;
   await setBuddy.run(other.user_id, eventId, userId);
   await setBuddy.run(userId, eventId, other.user_id);
@@ -57,16 +61,14 @@ export function optOut(eventId, userId) {
 }
 
 // What the event page shows: whether you're opted in, your buddy once matched,
-// and how many others are waiting for one.
+// and how many others you could be paired with are waiting for one.
 export async function buddyState(eventId, userId, startAt, allDay) {
   const row = await findRow.get(eventId, userId);
-  const { n } = await db
-    .prepare('SELECT COUNT(*) AS n FROM event_buddies WHERE event_id = ? AND user_id != ? AND buddy_user_id IS NULL')
-    .get(eventId, userId);
+  const { n } = await countWaiting.get({ event: eventId, me: userId });
   let buddy = null;
   if (row?.buddy_user_id != null) {
-    const { email } = await db.prepare('SELECT email FROM users WHERE id = ?').get(row.buddy_user_id);
-    buddy = { handle: handleOf(email), email };
+    const u = await db.prepare('SELECT email, first_name, year FROM users WHERE id = ?').get(row.buddy_user_id);
+    buddy = { handle: handleOf(u.email), email: u.email, name: u.first_name, year: u.year };
   }
   return {
     optedIn: Boolean(row),
