@@ -2,6 +2,7 @@ import { Router } from 'express';
 import bcrypt from 'bcryptjs';
 import { db } from './db.js';
 import { isUWaterlooEmail, normalizeEmail, validatePassword } from './validation.js';
+import { isAdmin } from './admins.js';
 import {
   CodeError,
   checkVerificationCode,
@@ -24,6 +25,7 @@ export function publicUser(user) {
     firstName: user.first_name,
     year: user.year,
     program: user.program,
+    isAdmin: isAdmin(user.email),
   };
 }
 

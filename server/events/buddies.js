@@ -9,11 +9,16 @@ export const MEET_MINUTES_BEFORE = 10;
 const handleOf = (email) => email.split('@')[0];
 
 const findRow = db.prepare('SELECT * FROM event_buddies WHERE event_id = ? AND user_id = ?');
-// Others waiting on this event who could be paired with :me: both first-years, or neither.
+// Others waiting on this event who could be paired with :me: both first-years or neither, and
+// neither has blocked the other.
 const WAITING_FOR_ME = `
   FROM event_buddies b JOIN users u ON u.id = b.user_id
   WHERE b.event_id = :event AND b.user_id != :me AND b.buddy_user_id IS NULL
     AND COALESCE(u.year = 1, false) = COALESCE((SELECT year = 1 FROM users WHERE id = :me), false)
+    AND NOT EXISTS (
+      SELECT 1 FROM user_blocks k
+      WHERE (k.blocker_id = :me AND k.blocked_id = b.user_id) OR (k.blocker_id = b.user_id AND k.blocked_id = :me)
+    )
 `;
 const nextWaiting = db.prepare(`SELECT b.user_id ${WAITING_FOR_ME} ORDER BY b.created_at, b.user_id LIMIT 1`);
 const countWaiting = db.prepare(`SELECT COUNT(*) AS n ${WAITING_FOR_ME}`);
@@ -58,6 +63,33 @@ export function optOut(eventId, userId) {
       await match(eventId, row.buddy_user_id);
     }
   });
+}
+
+// Block your buddy on this event: you're both unpaired here and anywhere else you're paired with
+// each other, and each of you is matched with someone else if anyone is waiting. Returns the
+// blocked student's id, or null if you have no buddy on this event.
+export async function blockBuddy(eventId, userId) {
+  const row = await findRow.get(eventId, userId);
+  const blockedId = row?.buddy_user_id;
+  if (blockedId == null) return null;
+  await db
+    .prepare('INSERT INTO user_blocks (blocker_id, blocked_id) VALUES (?, ?) ON CONFLICT DO NOTHING')
+    .run(userId, blockedId);
+  const shared = await db
+    .prepare('SELECT event_id FROM event_buddies WHERE user_id = ? AND buddy_user_id = ?')
+    .all(userId, blockedId);
+  for (const { event_id: id } of shared) {
+    await inTransaction(id, async () => {
+      // Someone may have changed the pairing since; only undo it if it's still the two of you.
+      const mine = await findRow.get(id, userId);
+      if (mine?.buddy_user_id !== blockedId) return;
+      await setBuddy.run(null, id, userId);
+      await setBuddy.run(null, id, blockedId);
+      await match(id, userId);
+      await match(id, blockedId);
+    });
+  }
+  return blockedId;
 }
 
 // What the event page shows: whether you're opted in, your buddy once matched,
