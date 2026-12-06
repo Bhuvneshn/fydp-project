@@ -654,3 +654,10 @@ a.profile-item:hover { border-color: var(--ink); }
 .week-dots .dot.clubs { background: var(--club-dot); }
 .week-dots .dot.going { box-shadow: 0 0 0 2px var(--bg), 0 0 0 3px currentColor; }
 .week-agenda { display: flex; flex-direction: column; gap: 20px; max-width: 760px; }
+
+/* Quick filters and search across everything */
+.events-search-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+.events-search-row .events-search { flex: 1 1 360px; }
+.search-page { display: flex; flex-direction: column; gap: 20px; max-width: 900px; }
+.search-section { display: flex; flex-direction: column; gap: 10px; }
+a.search.home-search { color: var(--muted); text-decoration: none; }

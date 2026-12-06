@@ -20,6 +20,14 @@ export const SOURCE_LAYERS = { wusa: 'campus', uwaterloo: 'campus', athletics: '
 
 const handleOf = (email) => email.split('@')[0];
 
+// Events that say newcomers are welcome, plus first-years-only meetups.
+const BEGINNER = /\b(beginners?|no experience|all (skill )?levels|all welcome|everyone welcome|newcomers?|first[- ]years?|intro(duction)? to|learn to|learn how)\b/i;
+const isBeginnerFriendly = (row) =>
+  Boolean(row.first_years_only) || BEGINNER.test(`${row.title} ${row.description ?? ''} ${row.categories}`);
+
+// Free when the listing says so; student-run events never charge.
+const isFree = (row) => row.source === 'student' || /\bfree\b|^\$?0(\.00)?$/i.test(row.cost ?? '');
+
 // :me is the signed-in user, for "am I going" and "have I saved it".
 const SELECT = `
   SELECT e.*, b.name AS building_name, b.lat, b.lng, h.email AS host_email,
@@ -56,6 +64,8 @@ export function toEvent(row, { full = false, userId } = {}) {
     isHost: row.host_user_id != null && row.host_user_id === userId,
     capacity: row.capacity,
     firstYearsOnly: Boolean(row.first_years_only),
+    beginnerFriendly: isBeginnerFriendly(row),
+    free: isFree(row),
     goingCount: row.going_count,
     going: Boolean(row.going),
     saved: Boolean(row.saved),
