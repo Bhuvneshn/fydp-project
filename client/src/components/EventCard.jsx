@@ -59,6 +59,7 @@ export default function EventCard({ event, now, distance, moreDates = 0 }) {
           <span className="event-card-tags">
             <LayerTag layer={event.layer} />
             {event.cost && <span className="tag">{event.cost}</span>}
+            {event.beginnerFriendly && <span className="tag">Beginner friendly</span>}
             {moreDates > 0 && <span className="tag">+{moreDates} more {moreDates === 1 ? 'date' : 'dates'}</span>}
           </span>
           {status}
