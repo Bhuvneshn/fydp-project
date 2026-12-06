@@ -121,6 +121,8 @@ It is enforced server-side on both `/api/auth/register` and `/api/auth/login`; t
 | POST   | `/api/auth/resend-code`  | Issue a new one-time code                    |
 | GET    | `/api/profile`           | Upcoming events you're going to, and your buddies |
 | PUT    | `/api/profile`           | `{ firstName, year, program }` — update your profile |
+| GET    | `/api/profile/interest-options` | Interests to pick from, in groups       |
+| PUT    | `/api/profile/interests` | `{ interests }` — at least 3, or `[]` to skip   |
 | POST   | `/api/reports`           | `{ kind: 'event'\|'buddy', eventId, reason, details }` — report a student-run event or your buddy |
 | GET/PATCH | `/api/reports[/:id]`  | Team only (`ADMIN_EMAILS`): list reports, mark one reviewed |
 | POST   | `/api/blocks`            | `{ eventId }` — block your buddy on that event; you're never paired again |

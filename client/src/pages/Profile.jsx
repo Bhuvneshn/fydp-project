@@ -79,6 +79,16 @@ export default function Profile() {
         </form>
 
         <aside className="host-aside">
+          <h2 className="section-label">Interests</h2>
+          <div className="chip-row wrap">
+            {user.interests?.length ? (
+              user.interests.map((i) => <span key={i} className="chip static">{i}</span>)
+            ) : (
+              <span className="muted small-text">None picked yet.</span>
+            )}
+            <Link to="/interests?edit" className="text-link">Edit</Link>
+          </div>
+
           <h2 className="section-label">You're going to</h2>
           {!data ? (
             <p className="muted">Loading…</p>

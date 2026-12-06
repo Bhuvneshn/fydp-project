@@ -22,6 +22,8 @@ CREATE TABLE IF NOT EXISTS users (
 ALTER TABLE users ADD COLUMN IF NOT EXISTS first_name TEXT;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS year INTEGER CHECK (year BETWEEN 1 AND 5);
 ALTER TABLE users ADD COLUMN IF NOT EXISTS program TEXT;
+-- Interests picked after signing up, as a JSON array; null until the student picks or skips.
+ALTER TABLE users ADD COLUMN IF NOT EXISTS interests TEXT;
 
 -- One-time codes emailed during registration (see server/email.js).
 CREATE TABLE IF NOT EXISTS verification_codes (
