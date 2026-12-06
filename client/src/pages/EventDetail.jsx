@@ -7,7 +7,7 @@ import ReportForm from '../components/ReportForm.jsx';
 import CheckIn from '../components/CheckIn.jsx';
 import { DateBlock, LayerTag } from '../components/EventCard.jsx';
 import { BackIcon, BookmarkIcon, CheckIcon, ExternalIcon, ShareIcon, UsersIcon } from '../components/Icons.jsx';
-import { dateKey, eventStatus, formatEventWhen, formatLongDate, formatTime, formatTimeRange, formatUpdated } from '../eventTime.js';
+import { dateKey, eventStatus, formatCardWhen, formatEventWhen, formatLongDate, formatTime, formatTimeRange, formatUpdated } from '../eventTime.js';
 import { yearLabel } from '../profile.js';
 
 export default function EventDetail() {
@@ -505,6 +505,21 @@ function BuddyCard({ event, onChange }) {
           <p className="small-text">
             We'll pair you as soon as {user.year === 1 ? 'another first-year' : 'someone else'} going alone turns this on.
           </p>
+          {pairing.elsewhere?.length > 0 && (
+            <div className="buddy-elsewhere">
+              <p className="small-text">Students are already looking for a buddy at these events:</p>
+              <ul>
+                {pairing.elsewhere.map((e) => (
+                  <li key={e.id}>
+                    <Link to={`/events/${encodeURIComponent(e.id)}`}>{e.title}</Link>
+                    <span className="small-text muted">
+                      {formatCardWhen(e)} · {e.waiting > 0 ? `${e.waiting} looking for a buddy` : 'a group has room'}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
         </div>
       ) : (
         pairing.waitingCount > 0 && (
