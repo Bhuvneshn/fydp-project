@@ -129,7 +129,10 @@ It is enforced server-side on both `/api/auth/register` and `/api/auth/login`; t
 | POST   | `/api/blocks`            | `{ eventId }` — block your buddy on that event; you're never paired again |
 | GET/DELETE | `/api/blocks[/:userId]` | Students you've blocked; unblock |
 | GET    | `/api/clubs`             | All clubs with active/inactive status (login required) |
-| GET    | `/api/clubs/:id`         | Full club profile (login required)           |
+| GET    | `/api/clubs/:id`         | Full club profile with upcoming club events (login required) |
+| GET    | `/api/clubs/mine`        | Clubs you can post events for                |
+| POST   | `/api/clubs/:id/poster-code` | Email a code to the club's WUSA address, so an exec can post for it |
+| POST   | `/api/clubs/:id/poster-verify` | `{ code }` — become able to post events for the club |
 | GET    | `/api/events`            | Upcoming on-campus events with building coordinates (`?days=60`) |
 | GET    | `/api/events/:id`        | Event detail with guest list                 |
 | GET    | `/api/events/host-options` | Categories and buildings for hosting       |
