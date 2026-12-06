@@ -168,6 +168,9 @@ CREATE TABLE IF NOT EXISTS team_responses (
   UNIQUE (post_id, user_id)
 );
 
+-- When the day-before reminder went out (see server/events/notify.js).
+ALTER TABLE event_rsvps ADD COLUMN IF NOT EXISTS reminded_at TEXT COLLATE "C";
+
 -- Student-run events only first-years can join (see server/events/hosted.js).
 ALTER TABLE events ADD COLUMN IF NOT EXISTS first_years_only INTEGER NOT NULL DEFAULT 0;
 
