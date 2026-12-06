@@ -18,6 +18,8 @@ export default function HostEvent() {
   const [options, setOptions] = useState(null);
   const [category, setCategory] = useState('Study session');
   const [buildingCode, setBuildingCode] = useState('DC');
+  const [groupSize, setGroupSize] = useState(6);
+  const [firstYearsOnly, setFirstYearsOnly] = useState(false);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
@@ -30,7 +32,7 @@ export default function HostEvent() {
     setBusy(true);
     setError('');
     try {
-      const body = { ...Object.fromEntries(new FormData(e.currentTarget)), category, buildingCode };
+      const body = { ...Object.fromEntries(new FormData(e.currentTarget)), category, buildingCode, groupSize, firstYearsOnly };
       const { event } = await request('/api/events', body);
       navigate(`/events/${encodeURIComponent(event.id)}`, { replace: true });
     } catch (err) {
@@ -100,9 +102,39 @@ export default function HostEvent() {
                 <input name="location" maxLength={120} placeholder="e.g. Uptown Waterloo, online" required />
               </label>
             )}
-            <label className="field"><span>Capacity <span className="optional">(optional)</span></span>
-              <input type="number" name="capacity" min={2} max={500} placeholder="Unlimited" />
+
+          </div>
+
+          {category === 'Study session' && (
+            <label className="field"><span>Course <span className="optional">(optional)</span></span>
+              <input name="course" maxLength={20} placeholder="e.g. CS 135" autoCapitalize="characters" />
             </label>
+          )}
+
+          <div className="host-options">
+            <div className="field">
+              <span id="group-size-label">Group size</span>
+              <div className="stepper" role="group" aria-labelledby="group-size-label">
+                <button type="button" className="btn-icon" aria-label="Fewer people" disabled={groupSize <= options.groupSize.min} onClick={() => setGroupSize((n) => n - 1)}>−</button>
+                <output aria-live="polite">{groupSize}</output>
+                <button type="button" className="btn-icon" aria-label="More people" disabled={groupSize >= options.groupSize.max} onClick={() => setGroupSize((n) => n + 1)}>+</button>
+              </div>
+              <small className="hint">Including you</small>
+            </div>
+            <div className="field">
+              <span id="first-years-label">First-years only</span>
+              <button
+                type="button"
+                role="switch"
+                className="switch"
+                aria-checked={firstYearsOnly}
+                aria-labelledby="first-years-label"
+                onClick={() => setFirstYearsOnly((v) => !v)}
+              >
+                <span className="switch-thumb" />
+              </button>
+              <small className="hint">Only students with 1st year on their profile can join</small>
+            </div>
           </div>
 
           <label className="field"><span>Details <span className="optional">(optional)</span></span>
