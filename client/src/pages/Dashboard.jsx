@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router';
 import { request } from '../api.js';
 import { useAuth } from '../auth.jsx';
+import { ClubLogo } from '../components/ClubBits.jsx';
+import { clubScore, eventScore, interestMatchers } from '../interests.js';
 import EventCard, { DateBlock, LAYER_LABEL } from '../components/EventCard.jsx';
 import { CheckIcon } from '../components/Icons.jsx';
 import { dayOfMonth, eventStatus, formatCardWhen, formatLongDate, formatRelativeStart, monthAbbr, weekdayShort } from '../eventTime.js';
@@ -70,13 +72,15 @@ export default function Dashboard() {
   const { user } = useAuth();
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
-  const [clubCount, setClubCount] = useState(null);
+  const [clubs, setClubs] = useState(null);
+  const [interestGroups, setInterestGroups] = useState([]);
   const [teamPosts, setTeamPosts] = useState(0);
 
   useEffect(() => {
     request('/api/events').then(setData).catch((err) => setError(err.message));
     // Counts for the section tiles; the page works without them.
-    request('/api/clubs').then((d) => setClubCount(d.clubs.length)).catch(() => {});
+    request('/api/clubs').then((d) => setClubs(d.clubs)).catch(() => {});
+    request('/api/profile/interest-options').then((d) => setInterestGroups(d.groups)).catch(() => {});
     request('/api/teams').then((d) => setTeamPosts(d.posts.filter((p) => p.kind === 'team').length)).catch(() => {});
   }, []);
 
@@ -84,15 +88,32 @@ export default function Dashboard() {
   const events = data?.events ?? [];
   const going = events.filter((e) => e.going && new Date(e.endAt ?? e.startAt) >= now);
   const spotlight = pickSpotlight(events, going, now);
-  // The next few things on campus, skipping repeats of the same event.
-  const upcoming = [];
+  const matchers = useMemo(() => interestMatchers(interestGroups, user.interests), [interestGroups, user.interests]);
+  // The next few things on campus over the next two weeks, skipping repeats of the same event.
+  // With interests, the ones that match the most come first; otherwise it's soonest first.
+  const candidates = [];
   const seen = new Set();
   for (const e of events) {
     if (e.going || e.title === spotlight?.event.title || seen.has(e.title) || new Date(e.endAt ?? e.startAt) < now) continue;
+    if (new Date(e.startAt) - now > 14 * 864e5) break;
     seen.add(e.title);
-    upcoming.push(e);
-    if (upcoming.length === 6) break;
+    candidates.push({ event: e, score: eventScore(e, matchers) });
   }
+  const personal = candidates.some((c) => c.score > 0);
+  const upcoming = candidates
+    .map((c, i) => ({ ...c, i }))
+    .sort((a, b) => b.score - a.score || a.i - b.i)
+    .slice(0, 6)
+    .map((c) => c.event);
+  const suggestedClubs = matchers.length
+    ? (clubs ?? [])
+        .filter((c) => c.status === 'active')
+        .map((c) => ({ club: c, score: clubScore(c, matchers) }))
+        .filter((c) => c.score > 0)
+        .sort((a, b) => b.score - a.score || (b.club.memberCount ?? 0) - (a.club.memberCount ?? 0))
+        .slice(0, 4)
+        .map((c) => c.club)
+    : [];
 
   return (
     <div className="home">
@@ -102,12 +123,18 @@ export default function Dashboard() {
         {!user.year && (
           <Link to="/profile" className="text-link">Add your name and year to your profile</Link>
         )}
+        {user.interests?.length > 0 && (
+          <div className="chip-row wrap" aria-label="Your interests">
+            {user.interests.map((i) => <span key={i} className="chip static">{i}</span>)}
+            <Link to="/interests?edit" className="text-link">Edit</Link>
+          </div>
+        )}
       </div>
 
       {spotlight && <Spotlight {...spotlight} now={now} />}
 
       <nav className="section-tiles" aria-label="Browse by type">
-        {sectionTiles(events, clubCount, teamPosts).map((t) => (
+        {sectionTiles(events, clubs?.length ?? null, teamPosts).map((t) => (
           <Link key={t.title} to={t.to} className={`section-tile ${t.tone}`}>
             <span className="section-tile-title">{t.title}</span>
             <span className="section-tile-stat">{data ? t.stat : '…'}</span>
@@ -119,7 +146,7 @@ export default function Dashboard() {
       <div className="home-layout">
         <section className="home-main" aria-labelledby="coming-up">
           <div className="section-head">
-            <h2 id="coming-up">Coming up on campus</h2>
+            <h2 id="coming-up">{personal ? 'Picked for you' : 'Coming up on campus'}</h2>
             <Link to="/events" className="text-link">See all events</Link>
           </div>
           {error && <p className="error">{error}</p>}
@@ -151,6 +178,25 @@ export default function Dashboard() {
             </ul>
           </section>
 
+          {suggestedClubs.length > 0 && (
+            <section className="panel">
+              <h2>Clubs you might like</h2>
+              <ul className="going-list">
+                {suggestedClubs.map((c) => (
+                  <li key={c.id}>
+                    <Link to={`/clubs/${c.id}`}>
+                      <ClubLogo club={c} />
+                      <span>
+                        <span className="going-title">{c.name}</span>
+                        <span className="small-strong">{c.categories[0]}</span>
+                      </span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+              <Link to="/clubs" className="text-link">Browse all clubs</Link>
+            </section>
+          )}
         </aside>
       </div>
     </div>
