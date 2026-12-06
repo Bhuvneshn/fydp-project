@@ -92,6 +92,7 @@ export function AuthProvider({ children }) {
     },
     user: session?.user ?? null,
     needsVerification: Boolean(session?.verificationRequired && !session.user.emailVerified),
+    verificationRequired: Boolean(session?.verificationRequired),
     async login(email, password) {
       setSession(await api('/login', { email, password }));
     },

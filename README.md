@@ -113,6 +113,7 @@ It is enforced server-side on both `/api/auth/register` and `/api/auth/login`; t
 
 | Method | Path                     | Description                                  |
 |--------|--------------------------|----------------------------------------------|
+| GET    | `/api/auth/options`      | Whether sign-up needs email verification     |
 | POST   | `/api/auth/register`     | `{ email, password }` — create account        |
 | POST   | `/api/auth/login`        | `{ email, password }` — start session         |
 | POST   | `/api/auth/logout`       | End session                                  |

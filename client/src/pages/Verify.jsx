@@ -1,15 +1,69 @@
+import { useEffect, useRef, useState } from 'react';
 import { api } from '../api.js';
 import { useAuth } from '../auth.jsx';
-import { useSubmit } from '../useSubmit.js';
+import SignupSteps from '../components/SignupSteps.jsx';
+
+const LENGTH = 6;
+// Matches the server's one-minute limit on new codes.
+const RESEND_AFTER_S = 60;
 
 export default function Verify() {
   const { user, verify } = useAuth();
-  const { onSubmit, error, setError, pending } = useSubmit(({ code }) => verify(code));
+  const [digits, setDigits] = useState(() => Array(LENGTH).fill(''));
+  const [error, setError] = useState('');
+  const [note, setNote] = useState('');
+  const [pending, setPending] = useState(false);
+  const [wait, setWait] = useState(RESEND_AFTER_S);
+  const boxes = useRef([]);
+
+  useEffect(() => {
+    if (wait <= 0) return;
+    const t = setTimeout(() => setWait((s) => s - 1), 1000);
+    return () => clearTimeout(t);
+  }, [wait]);
+
+  async function submit(code) {
+    setPending(true);
+    setError('');
+    try {
+      await verify(code);
+    } catch (err) {
+      setError(err.message);
+      setDigits(Array(LENGTH).fill(''));
+      boxes.current[0]?.focus();
+    } finally {
+      setPending(false);
+    }
+  }
+
+  // Fills from the given box onwards, so typing and pasting a whole code both work.
+  function fill(index, text) {
+    const incoming = text.replace(/\D/g, '').slice(0, LENGTH - index).split('');
+    if (incoming.length === 0) return;
+    const next = [...digits];
+    incoming.forEach((d, i) => (next[index + i] = d));
+    setDigits(next);
+    boxes.current[Math.min(index + incoming.length, LENGTH - 1)]?.focus();
+    if (next.every(Boolean)) submit(next.join(''));
+  }
+
+  function onKeyDown(index, e) {
+    if (e.key === 'Backspace' && !digits[index] && index > 0) {
+      const next = [...digits];
+      next[index - 1] = '';
+      setDigits(next);
+      boxes.current[index - 1]?.focus();
+      e.preventDefault();
+    }
+  }
 
   async function resend() {
+    setError('');
+    setNote('');
     try {
       await api('/resend-code', {});
-      setError('A new code has been sent.');
+      setNote('A new code is on its way.');
+      setWait(RESEND_AFTER_S);
     } catch (err) {
       setError(err.message);
     }
@@ -17,17 +71,36 @@ export default function Verify() {
 
   return (
     <div className="auth-form">
+      <SignupSteps current="Verify email" />
       <div className="auth-head">
         <h1>Check your email</h1>
         <p className="lede">We sent a 6-digit code to <strong>{user.email}</strong>.</p>
       </div>
-      <form className="form" onSubmit={onSubmit}>
-        <label className="field"><span>Verification code</span>
-          <input className="code-input" name="code" inputMode="numeric" pattern="[0-9]{6}" maxLength={6} required autoComplete="one-time-code" />
-        </label>
+      <form className="form" onSubmit={(e) => { e.preventDefault(); if (digits.every(Boolean)) submit(digits.join('')); }}>
+        <fieldset className="code-boxes" disabled={pending}>
+          <legend className="sr-only">Verification code</legend>
+          {digits.map((d, i) => (
+            <input
+              key={i}
+              ref={(el) => (boxes.current[i] = el)}
+              value={d}
+              onChange={(e) => (e.target.value ? fill(i, e.target.value) : setDigits(digits.map((v, j) => (j === i ? '' : v))))}
+              onKeyDown={(e) => onKeyDown(i, e)}
+              onPaste={(e) => { e.preventDefault(); fill(i, e.clipboardData.getData('text')); }}
+              inputMode="numeric"
+              autoComplete={i === 0 ? 'one-time-code' : 'off'}
+              maxLength={LENGTH}
+              aria-label={`Digit ${i + 1}`}
+              autoFocus={i === 0}
+            />
+          ))}
+        </fieldset>
         {error && <p className="error" role="alert">{error}</p>}
-        <button type="submit" className="btn btn-primary btn-lg btn-block" disabled={pending}>Verify</button>
-        <button type="button" className="btn btn-secondary btn-lg btn-block" onClick={resend}>Resend code</button>
+        {note && <p className="muted" role="status">{note}</p>}
+        <button type="submit" className="btn btn-primary btn-lg btn-block" disabled={pending || !digits.every(Boolean)}>{pending ? 'Checking…' : 'Verify'}</button>
+        <button type="button" className="btn btn-secondary btn-lg btn-block" disabled={wait > 0} onClick={resend}>
+          {wait > 0 ? `Resend code in ${wait}s` : 'Resend code'}
+        </button>
       </form>
       <p className="auth-alt">Didn't get it? Check your spam folder, or resend the code.</p>
     </div>
