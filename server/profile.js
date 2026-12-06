@@ -3,6 +3,7 @@ import { Router } from 'express';
 import { db } from './db.js';
 import { publicUser, requireVerified } from './auth.js';
 import { SOURCE_LAYERS } from './events/routes.js';
+import { INTEREST_GROUPS, INTEREST_NAMES, MIN_INTERESTS } from './interests.js';
 
 export const profileRouter = Router();
 profileRouter.use(requireVerified);
@@ -59,6 +60,23 @@ profileRouter.get('/', async (req, res) => {
       buddy: { handle: handleOf(r.buddy_email), email: r.buddy_email, name: r.buddy_first_name, year: r.buddy_year },
     })),
   });
+});
+
+profileRouter.get('/interest-options', (req, res) => {
+  res.json({ groups: INTEREST_GROUPS, min: MIN_INTERESTS });
+});
+
+// { interests: [...] }. An empty list means the student skipped; they can pick later.
+profileRouter.put('/interests', async (req, res) => {
+  const picked = [...new Set(Array.isArray(req.body.interests) ? req.body.interests : [])];
+  if (picked.some((name) => !INTEREST_NAMES.has(name))) return res.status(400).json({ error: 'Pick from the list.' });
+  if (picked.length > 0 && picked.length < MIN_INTERESTS) {
+    return res.status(400).json({ error: `Pick at least ${MIN_INTERESTS}, or skip for now.` });
+  }
+  const user = await db
+    .prepare('UPDATE users SET interests = ? WHERE id = ? RETURNING *')
+    .get(JSON.stringify(picked), req.session.userId);
+  res.json({ user: publicUser(user) });
 });
 
 profileRouter.put('/', async (req, res) => {
