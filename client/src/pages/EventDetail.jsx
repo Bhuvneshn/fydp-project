@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router';
 import { request, send } from '../api.js';
 import { useAuth } from '../auth.jsx';
 import CampusMap from '../components/CampusMap.jsx';
+import ReportForm from '../components/ReportForm.jsx';
 import { DateBlock, LayerTag } from '../components/EventCard.jsx';
 import { BackIcon, CheckIcon, ExternalIcon, ShareIcon, UsersIcon } from '../components/Icons.jsx';
 import { dateKey, eventStatus, formatEventWhen, formatLongDate, formatTime, formatTimeRange } from '../eventTime.js';
@@ -136,9 +137,23 @@ export default function EventDetail() {
               </span>
             </div>
           </section>
+          {event.source === 'student' && !event.isHost && <ReportEvent eventId={event.id} />}
         </div>
       </div>
     </article>
+  );
+}
+
+function ReportEvent({ eventId }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <section className="detail-section">
+      {open ? (
+        <ReportForm kind="event" eventId={eventId} onClose={() => setOpen(false)} />
+      ) : (
+        <button type="button" className="link-btn danger" onClick={() => setOpen(true)}>Report this event</button>
+      )}
+    </section>
   );
 }
 
@@ -187,6 +202,7 @@ function BuddyCard({ event, onChange }) {
   const { user } = useAuth();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [reporting, setReporting] = useState(false);
   const { pairing } = event;
   const ended = new Date(event.endAt ?? event.startAt) < new Date();
   const full = event.capacity != null && event.goingCount >= event.capacity;
@@ -202,6 +218,21 @@ function BuddyCard({ event, onChange }) {
     setError('');
     try {
       await send(`/api/events/${encodeURIComponent(event.id)}/buddy`, pairing.optedIn ? 'DELETE' : 'POST');
+      onChange((await request(`/api/events/${encodeURIComponent(event.id)}`)).event);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function block() {
+    const name = pairing.buddy.name ?? pairing.buddy.handle;
+    if (!confirm(`Block ${name}? You won't be paired with them again, and we'll look for someone else for you.`)) return;
+    setBusy(true);
+    setError('');
+    try {
+      await request('/api/blocks', { eventId: event.id });
       onChange((await request(`/api/events/${encodeURIComponent(event.id)}`)).event);
     } catch (err) {
       setError(err.message);
@@ -247,6 +278,14 @@ function BuddyCard({ event, onChange }) {
             Say hi at <a href={`mailto:${pairing.buddy.email}`}>{pairing.buddy.email}</a>
             {meetAt ? ` and meet outside ${place ?? 'the venue'} at ${meetAt}.` : '.'}
           </p>
+          {reporting ? (
+            <ReportForm kind="buddy" eventId={event.id} onClose={() => setReporting(false)} />
+          ) : (
+            <p className="buddy-actions">
+              <button type="button" className="link-btn" onClick={() => setReporting(true)}>Report</button>
+              <button type="button" className="link-btn danger" disabled={busy} onClick={block}>Block</button>
+            </p>
+          )}
         </div>
       ) : pairing.optedIn ? (
         <div className="buddy-status" role="status">
