@@ -93,6 +93,8 @@ export function AuthProvider({ children }) {
     user: session?.user ?? null,
     needsVerification: Boolean(session?.verificationRequired && !session.user.emailVerified),
     verificationRequired: Boolean(session?.verificationRequired),
+    // Set when signing up or logging in couldn't email a code.
+    codeError: session?.codeError ?? null,
     async login(email, password) {
       setSession(await api('/login', { email, password }));
     },
