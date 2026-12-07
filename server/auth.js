@@ -71,6 +71,20 @@ async function sendCode(user, res) {
   }
 }
 
+// Sends a code after signing up or logging in. Returns null when one is on its way, or a message
+// for the verify page, so it never claims a code was sent when the email failed.
+async function sendCodeForVerifyPage(user) {
+  try {
+    await issueVerificationCode(user);
+    return null;
+  } catch (err) {
+    if (!(err instanceof CodeError)) throw err;
+    // A code went out less than a minute ago and is still good.
+    if (err.status === 429) return null;
+    return err.message;
+  }
+}
+
 // What the sign-up pages need before there's an account.
 authRouter.get('/options', (req, res) => {
   res.json({ verificationRequired: requireEmailVerification });
@@ -98,13 +112,13 @@ authRouter.post('/register', async (req, res) => {
     .get(email, passwordHash);
   if (!user) return res.status(409).json({ error: EMAIL_TAKEN });
 
-  // If the email fails, the account still exists and the verify page can resend it.
-  await sendCode(user);
+  // If the email fails, the account still exists and the verify page says so and can resend it.
+  const codeError = await sendCodeForVerifyPage(user);
 
   req.session.regenerate((err) => {
     if (err) return res.status(500).json({ error: 'Session error.' });
     req.session.userId = user.id;
-    res.status(201).json({ user: publicUser(user), verificationRequired: requireEmailVerification });
+    res.status(201).json({ user: publicUser(user), verificationRequired: requireEmailVerification, codeError });
   });
 });
 
@@ -122,12 +136,17 @@ authRouter.post('/login', async (req, res) => {
     return res.status(401).json({ error: 'Invalid email or password.' });
   }
 
+  // Logging in to an unverified account goes to the verify page, so send it a fresh code.
+  const needsCode = requireEmailVerification && !user.email_verified;
+  const codeError = needsCode ? await sendCodeForVerifyPage(user) : null;
+
   req.session.regenerate((err) => {
     if (err) return res.status(500).json({ error: 'Session error.' });
     req.session.userId = user.id;
     res.json({
       user: publicUser(user),
-      verificationRequired: requireEmailVerification && !user.email_verified,
+      verificationRequired: needsCode,
+      codeError,
     });
   });
 });

@@ -8,12 +8,14 @@ const LENGTH = 6;
 const RESEND_AFTER_S = 60;
 
 export default function Verify() {
-  const { user, verify } = useAuth();
+  const { user, verify, codeError } = useAuth();
   const [digits, setDigits] = useState(() => Array(LENGTH).fill(''));
-  const [error, setError] = useState('');
+  const [error, setError] = useState(codeError ?? '');
+  const [unsent, setUnsent] = useState(Boolean(codeError));
   const [note, setNote] = useState('');
   const [pending, setPending] = useState(false);
-  const [wait, setWait] = useState(RESEND_AFTER_S);
+  // If the first code never went out, resending is allowed straight away.
+  const [wait, setWait] = useState(codeError ? 0 : RESEND_AFTER_S);
   const boxes = useRef([]);
 
   useEffect(() => {
@@ -63,6 +65,7 @@ export default function Verify() {
     try {
       await api('/resend-code', {});
       setNote('A new code is on its way.');
+      setUnsent(false);
       setWait(RESEND_AFTER_S);
     } catch (err) {
       setError(err.message);
@@ -74,7 +77,11 @@ export default function Verify() {
       <SignupSteps current="Verify email" />
       <div className="auth-head">
         <h1>Check your email</h1>
-        <p className="lede">We sent a 6-digit code to <strong>{user.email}</strong>.</p>
+        <p className="lede">
+          {unsent
+            ? <>We couldn't email a code to <strong>{user.email}</strong>. Resend it below.</>
+            : <>We sent a 6-digit code to <strong>{user.email}</strong>.</>}
+        </p>
       </div>
       <form className="form" onSubmit={(e) => { e.preventDefault(); if (digits.every(Boolean)) submit(digits.join('')); }}>
         <fieldset className="code-boxes" disabled={pending}>
