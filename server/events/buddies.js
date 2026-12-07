@@ -2,11 +2,16 @@
 // first come first served. A new student is paired with whoever has waited longest. If nobody is
 // waiting, they join an existing group with room (up to GROUP_MAX), so nobody is left out.
 // First-years are only grouped with other first-years, and students who blocked each other are
-// never grouped. Group members see each other's name, year and email.
+// never grouped. Group members see each other's first name and year, and in the 2 days before the
+// event they confirm they're still going. Two members see each other's email once both have.
 import { db } from '../db.js';
 import { MEET_MINUTES_BEFORE, notifyGrouped } from './notify.js';
 
 export const GROUP_MAX = 4;
+export const CONFIRM_HOURS = 48;
+
+// Confirming opens CONFIRM_HOURS before the start and stays open until the event ends.
+export const confirmOpensAt = (startAt) => new Date(new Date(startAt).getTime() - CONFIRM_HOURS * 3600_000);
 
 const handleOf = (email) => email.split('@')[0];
 
@@ -168,25 +173,52 @@ export async function blockBuddy(eventId, userId, blockedId) {
   return true;
 }
 
-// What the event page shows: whether you're opted in, the rest of your group once matched,
-// and how many others you could be paired with are waiting. userId is null for guests, who just
-// see how many people are waiting.
+// Mark yourself as still going. Returns an error message, or null once confirmed.
+export async function confirmGoing(event, userId) {
+  const now = new Date();
+  if (now < confirmOpensAt(event.start_at)) return `You can confirm from ${CONFIRM_HOURS / 24} days before the event.`;
+  if (now > new Date(event.end_at ?? event.start_at)) return 'This event has ended.';
+  const { changes } = await db
+    .prepare('UPDATE event_buddies SET confirmed_at = COALESCE(confirmed_at, now_iso()) WHERE event_id = ? AND user_id = ?')
+    .run(event.id, userId);
+  return changes ? null : "Turn on pairing first.";
+}
+
+// The rest of someone's group, as they're allowed to see it: email (and the handle, which is
+// the start of the email) only for members who've confirmed, once you have too.
+export async function groupFor(eventId, userId) {
+  const row = await findRow.get(eventId, userId);
+  if (row?.group_id == null) return null;
+  const members = await db
+    .prepare(
+      `SELECT u.id, u.email, u.first_name, u.year, b.confirmed_at FROM event_buddies b JOIN users u ON u.id = b.user_id
+       WHERE b.group_id = ? AND b.user_id != ? ORDER BY b.created_at, b.user_id`
+    )
+    .all(row.group_id, userId);
+  return members.map((u) => {
+    const shared = Boolean(row.confirmed_at && u.confirmed_at);
+    return {
+      id: u.id,
+      name: u.first_name,
+      year: u.year,
+      confirmed: Boolean(u.confirmed_at),
+      handle: shared ? handleOf(u.email) : null,
+      email: shared ? u.email : null,
+    };
+  });
+}
+
+// What the event page shows: whether you're opted in and confirmed, the rest of your group once
+// matched, and how many others you could be paired with are waiting. userId is null for guests,
+// who just see how many people are waiting.
 export async function buddyState(eventId, userId, startAt, allDay) {
   const row = userId == null ? null : await findRow.get(eventId, userId);
   const { n } = userId == null ? await countAllWaiting.get(eventId) : await countWaiting.get({ event: eventId, me: userId });
-  let group = null;
-  if (row?.group_id != null) {
-    const members = await db
-      .prepare(
-        `SELECT u.id, u.email, u.first_name, u.year FROM event_buddies b JOIN users u ON u.id = b.user_id
-         WHERE b.group_id = ? AND b.user_id != ? ORDER BY b.created_at, b.user_id`
-      )
-      .all(row.group_id, userId);
-    group = members.map((u) => ({ id: u.id, handle: handleOf(u.email), email: u.email, name: u.first_name, year: u.year }));
-  }
   return {
     optedIn: Boolean(row),
-    group,
+    confirmed: Boolean(row?.confirmed_at),
+    confirmOpensAt: confirmOpensAt(startAt).toISOString(),
+    group: row?.group_id != null ? await groupFor(eventId, userId) : null,
     waitingCount: n,
     meetAt: allDay ? null : new Date(new Date(startAt).getTime() - MEET_MINUTES_BEFORE * 60_000).toISOString(),
   };

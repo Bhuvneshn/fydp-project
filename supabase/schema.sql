@@ -161,6 +161,9 @@ BEGIN
   END IF;
 END $$;
 CREATE INDEX IF NOT EXISTS event_buddies_group ON event_buddies(group_id);
+-- Set when the student confirms they're still going, in the 2 days before the event. Buddies see
+-- each other's email only once both have confirmed.
+ALTER TABLE event_buddies ADD COLUMN IF NOT EXISTS confirmed_at TEXT COLLATE "C";
 
 -- People a student asked to be moved away from on one event ("find me a different group").
 -- They aren't grouped together again for that event.

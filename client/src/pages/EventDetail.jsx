@@ -236,8 +236,8 @@ function ShareButton({ title }) {
 export function Avatars({ handles, max = 8 }) {
   return (
     <span className="avatars">
-      {handles.slice(0, max).map((h) => (
-        <span key={h} className="avatar" title={h}>{h.slice(0, 1).toUpperCase()}</span>
+      {handles.slice(0, max).map((h, i) => (
+        <span key={i} className="avatar" title={h}>{h.slice(0, 1).toUpperCase()}</span>
       ))}
       {handles.length > max && <span className="avatar more">+{handles.length - max}</span>}
     </span>
@@ -245,6 +245,34 @@ export function Avatars({ handles, max = 8 }) {
 }
 
 const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+const nameOf = (buddy) => buddy.name ?? buddy.handle ?? 'Student';
+
+// In the 2 days before the event, buddies confirm they're still going. Emails are shared between
+// members who've both confirmed.
+function ConfirmGoing({ pairing, busy, onConfirm }) {
+  if (pairing.confirmed) {
+    const waiting = pairing.group.filter((b) => !b.confirmed).length;
+    return (
+      <p className="small-text">
+        <CheckIcon size={12} /> You confirmed you're going.
+        {waiting > 0 && ` You'll see ${waiting === 1 ? 'the other email' : 'other emails'} once they confirm too.`}
+      </p>
+    );
+  }
+  if (new Date() < new Date(pairing.confirmOpensAt)) {
+    return (
+      <p className="small-text muted">
+        From {formatLongDate(pairing.confirmOpensAt)}, confirm you're still going. You'll see each other's emails once you've both confirmed.
+      </p>
+    );
+  }
+  return (
+    <div className="confirm-going">
+      <p className="small-text">Still going? Confirm to see the emails of everyone who has.</p>
+      <button type="button" className="btn btn-primary" disabled={busy} onClick={onConfirm}>I'm still going</button>
+    </div>
+  );
+}
 
 // "Pair me with someone": for students going alone. Shown to everyone, but only
 // switchable once you've joined the event.
@@ -276,6 +304,19 @@ function BuddyCard({ event, onChange }) {
     }
   }
 
+  async function confirmGoing() {
+    setBusy(true);
+    setError('');
+    try {
+      await request(`/api/events/${encodeURIComponent(event.id)}/buddy/confirm`, {});
+      onChange((await request(`/api/events/${encodeURIComponent(event.id)}`)).event);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function swap() {
     if (!confirm("Find you a different group? You won't be put with these people again for this event.")) return;
     setBusy(true);
@@ -291,7 +332,7 @@ function BuddyCard({ event, onChange }) {
   }
 
   async function block(buddy) {
-    const name = buddy.name ?? buddy.handle;
+    const name = nameOf(buddy);
     if (!confirm(`Block ${name}? You won't be grouped with them again, and we'll find you another group.`)) return;
     setBusy(true);
     setError('');
@@ -339,19 +380,24 @@ function BuddyCard({ event, onChange }) {
             {pairing.group.map((b, i) => (
               <span key={b.id}>
                 {i > 0 && (i === pairing.group.length - 1 ? ' and ' : ', ')}
-                <strong>{b.name ?? b.handle}</strong>{b.year && ` (${yearLabel(b.year)})`}
+                <strong>{nameOf(b)}</strong>{b.year && ` (${yearLabel(b.year)})`}
               </span>
             ))}
           </p>
           <p className="small-text">
             {meetAt ? `Meet outside ${place ?? 'the venue'} at ${meetAt}. ` : ''}Say hi before the event so you can find each other.
           </p>
+          <ConfirmGoing pairing={pairing} busy={busy} onConfirm={confirmGoing} />
           <ul className="buddy-list">
             {pairing.group.map((b) => (
               <li key={b.id}>
                 <span>
-                  <strong>{b.name ?? b.handle}</strong>
-                  <a className="small-text" href={`mailto:${b.email}`}>{b.email}</a>
+                  <strong>{nameOf(b)}</strong>
+                  {b.email ? (
+                    <a className="small-text" href={`mailto:${b.email}`}>{b.email}</a>
+                  ) : (
+                    <span className="small-text muted">{b.confirmed ? 'Still going' : "Hasn't confirmed yet"}</span>
+                  )}
                 </span>
                 <span className="buddy-actions">
                   <button type="button" className="link-btn" onClick={() => setReporting(b)}>Report</button>
@@ -367,7 +413,7 @@ function BuddyCard({ event, onChange }) {
               kind="buddy"
               eventId={event.id}
               userId={reporting.id}
-              name={reporting.name ?? reporting.handle}
+              name={nameOf(reporting)}
               onClose={() => setReporting(null)}
             />
           )}
