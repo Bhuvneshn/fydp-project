@@ -1,49 +1,95 @@
-// Buddy pairing: students going to an event alone opt in, and are matched two at a time,
-// first come first served. First-years are only paired with other first-years, so someone new to
-// campus meets someone else who's new. Matched buddies see each other's name, year and email.
+// Buddy pairing: students going to an event alone opt in and are matched into small buddy groups,
+// first come first served. A new student is paired with whoever has waited longest. If nobody is
+// waiting, they join an existing group with room (up to GROUP_MAX), so nobody is left out.
+// First-years are only grouped with other first-years, and students who blocked each other are
+// never grouped. Group members see each other's name, year and email.
 import { db } from '../db.js';
-import { MEET_MINUTES_BEFORE, notifyPaired } from './notify.js';
+import { MEET_MINUTES_BEFORE, notifyGrouped } from './notify.js';
+
+export const GROUP_MAX = 4;
 
 const handleOf = (email) => email.split('@')[0];
 
+// SQL that's true when students a and b can be in a group together: both first-years or neither,
+// and neither has blocked the other.
+const compatible = (a, b) => `
+  COALESCE((SELECT year = 1 FROM users WHERE id = ${a}), false) = COALESCE((SELECT year = 1 FROM users WHERE id = ${b}), false)
+  AND NOT EXISTS (
+    SELECT 1 FROM user_blocks k
+    WHERE (k.blocker_id = ${a} AND k.blocked_id = ${b}) OR (k.blocker_id = ${b} AND k.blocked_id = ${a})
+  )`;
+
 const findRow = db.prepare('SELECT * FROM event_buddies WHERE event_id = ? AND user_id = ?');
-// Others waiting on this event who could be paired with :me: both first-years or neither, and
-// neither has blocked the other.
+// Others waiting on this event who could be paired with :me.
 const WAITING_FOR_ME = `
-  FROM event_buddies b JOIN users u ON u.id = b.user_id
-  WHERE b.event_id = :event AND b.user_id != :me AND b.buddy_user_id IS NULL
-    AND COALESCE(u.year = 1, false) = COALESCE((SELECT year = 1 FROM users WHERE id = :me), false)
-    AND NOT EXISTS (
-      SELECT 1 FROM user_blocks k
-      WHERE (k.blocker_id = :me AND k.blocked_id = b.user_id) OR (k.blocker_id = b.user_id AND k.blocked_id = :me)
-    )
+  FROM event_buddies b
+  WHERE b.event_id = :event AND b.user_id != :me AND b.group_id IS NULL AND ${compatible(':me', 'b.user_id')}
 `;
 const nextWaiting = db.prepare(`SELECT b.user_id ${WAITING_FOR_ME} ORDER BY b.created_at, b.user_id LIMIT 1`);
 const countWaiting = db.prepare(`SELECT COUNT(*) AS n ${WAITING_FOR_ME}`);
-const setBuddy = db.prepare('UPDATE event_buddies SET buddy_user_id = ? WHERE event_id = ? AND user_id = ?');
+const countAllWaiting = db.prepare('SELECT COUNT(*) AS n FROM event_buddies WHERE event_id = ? AND group_id IS NULL');
+
+// A group on this event with room, where :me gets on with everyone. Smallest first, so groups
+// grow to 3 before any reaches 4.
+const SIZE = '(SELECT COUNT(*) FROM event_buddies m WHERE m.group_id = g.id)';
+const openGroup = db.prepare(`
+  SELECT g.id FROM buddy_groups g
+  WHERE g.event_id = :event AND ${SIZE} < :max
+    AND NOT EXISTS (SELECT 1 FROM event_buddies m WHERE m.group_id = g.id AND NOT (${compatible(':me', 'm.user_id')}))
+  ORDER BY ${SIZE}, g.created_at, g.id LIMIT 1
+`);
+const newGroup = db.prepare('INSERT INTO buddy_groups (event_id) VALUES (?) RETURNING id');
+const setGroup = db.prepare('UPDATE event_buddies SET group_id = ? WHERE event_id = ? AND user_id = ?');
+const membersOf = db.prepare('SELECT user_id FROM event_buddies WHERE group_id = ? ORDER BY created_at, user_id');
 
 const lockEvent = db.prepare('SELECT pg_advisory_xact_lock(hashtext(?))');
 
-// Pairing runs one at a time per event, so two people can't be matched with the same person.
-// Pairs made along the way are emailed once the transaction has committed.
+// Pairing runs one at a time per event, so two people can't be matched into different groups at
+// once. Matches made along the way are emailed once the transaction has committed.
 async function inTransaction(eventId, fn) {
   const made = [];
-  await db.transaction(async () => {
+  const result = await db.transaction(async () => {
     await lockEvent.get(eventId);
-    await fn(made);
+    return fn(made);
   });
-  for (const [a, b] of made) {
-    notifyPaired(eventId, a, b).catch((err) => console.error(`Pairing email for ${eventId} failed:`, err.message));
+  for (const { groupId, joined } of made) {
+    notifyGrouped(eventId, groupId, joined).catch((err) => console.error(`Buddy email for ${eventId} failed:`, err.message));
+  }
+  return result;
+}
+
+// Put this (unmatched) user with whoever has waited longest, or else into a group with room.
+async function match(eventId, userId, made) {
+  const other = await nextWaiting.get({ event: eventId, me: userId });
+  if (other) {
+    const { id } = await newGroup.get(eventId);
+    await setGroup.run(id, eventId, userId);
+    await setGroup.run(id, eventId, other.user_id);
+    made.push({ groupId: id, joined: [other.user_id, userId] });
+    return;
+  }
+  const group = await openGroup.get({ event: eventId, me: userId, max: GROUP_MAX });
+  if (group) {
+    await setGroup.run(group.id, eventId, userId);
+    made.push({ groupId: group.id, joined: [userId] });
   }
 }
 
-// Pair this (unmatched) user with whoever has been waiting longest, if anyone.
-async function match(eventId, userId, made) {
-  const other = await nextWaiting.get({ event: eventId, me: userId });
-  if (!other) return;
-  await setBuddy.run(other.user_id, eventId, userId);
-  await setBuddy.run(userId, eventId, other.user_id);
-  made.push([userId, other.user_id]);
+// After someone leaves a group: a group left with one person is dissolved and that person is
+// matched again.
+async function afterLeaving(eventId, groupId, made) {
+  const rest = await membersOf.all(groupId);
+  if (rest.length > 1) return;
+  await db.prepare('DELETE FROM buddy_groups WHERE id = ?').run(groupId);
+  if (rest.length === 1) await match(eventId, rest[0].user_id, made);
+}
+
+// Take this user out of their group; they stay opted in, waiting.
+async function leaveGroup(eventId, userId, made) {
+  const row = await findRow.get(eventId, userId);
+  if (row?.group_id == null) return;
+  await setGroup.run(null, eventId, userId);
+  await afterLeaving(eventId, row.group_id, made);
 }
 
 // The caller must already be going. Opting in again is a no-op.
@@ -56,62 +102,69 @@ export function optIn(eventId, userId) {
   });
 }
 
-// Turning pairing off (or leaving the event) frees your buddy to be matched with someone else.
+// Turning pairing off (or leaving the event) takes you out of your group.
 export function optOut(eventId, userId) {
   return inTransaction(eventId, async (made) => {
-    const row = await findRow.get(eventId, userId);
-    if (!row) return;
-    await db.prepare('DELETE FROM event_buddies WHERE event_id = ? AND user_id = ?').run(eventId, userId);
-    if (row.buddy_user_id != null) {
-      await setBuddy.run(null, eventId, row.buddy_user_id);
-      await match(eventId, row.buddy_user_id, made);
-    }
+    // Remove the row first, so the people left behind can't be matched with you again.
+    const row = await db.prepare('DELETE FROM event_buddies WHERE event_id = ? AND user_id = ? RETURNING group_id').get(eventId, userId);
+    if (row?.group_id != null) await afterLeaving(eventId, row.group_id, made);
   });
 }
 
-// Block your buddy on this event: you're both unpaired here and anywhere else you're paired with
-// each other, and each of you is matched with someone else if anyone is waiting. Returns the
-// blocked student's id, or null if you have no buddy on this event.
-export async function blockBuddy(eventId, userId) {
-  const row = await findRow.get(eventId, userId);
-  const blockedId = row?.buddy_user_id;
-  if (blockedId == null) return null;
+const sameGroup = db.prepare(`
+  SELECT o.user_id FROM event_buddies me JOIN event_buddies o ON o.group_id = me.group_id AND o.user_id != me.user_id
+  WHERE me.event_id = ? AND me.user_id = ? AND o.user_id = ?
+`);
+
+// Whether otherId is in userId's buddy group for this event.
+export async function inMyGroup(eventId, userId, otherId) {
+  return Boolean(await sameGroup.get(eventId, userId, otherId));
+}
+
+// Block someone in your group on this event. On every event where you're grouped with them, you
+// leave the group and are matched again (a group left with just them is dissolved, and they're
+// matched again too). Returns false if they aren't in your group here.
+export async function blockBuddy(eventId, userId, blockedId) {
+  if (!(await inMyGroup(eventId, userId, blockedId))) return false;
   await db
     .prepare('INSERT INTO user_blocks (blocker_id, blocked_id) VALUES (?, ?) ON CONFLICT DO NOTHING')
     .run(userId, blockedId);
   const shared = await db
-    .prepare('SELECT event_id FROM event_buddies WHERE user_id = ? AND buddy_user_id = ?')
+    .prepare(
+      `SELECT me.event_id FROM event_buddies me JOIN event_buddies o ON o.group_id = me.group_id
+       WHERE me.user_id = ? AND o.user_id = ?`
+    )
     .all(userId, blockedId);
   for (const { event_id: id } of shared) {
     await inTransaction(id, async (made) => {
-      // Someone may have changed the pairing since; only undo it if it's still the two of you.
-      const mine = await findRow.get(id, userId);
-      if (mine?.buddy_user_id !== blockedId) return;
-      await setBuddy.run(null, id, userId);
-      await setBuddy.run(null, id, blockedId);
+      // Someone may have changed the groups since; only act if you're still together.
+      if (!(await inMyGroup(id, userId, blockedId))) return;
+      await leaveGroup(id, userId, made);
       await match(id, userId, made);
-      await match(id, blockedId, made);
     });
   }
-  return blockedId;
+  return true;
 }
 
-// What the event page shows: whether you're opted in, your buddy once matched,
-// and how many others you could be paired with are waiting for one.
-const countAllWaiting = db.prepare('SELECT COUNT(*) AS n FROM event_buddies WHERE event_id = ? AND buddy_user_id IS NULL');
-
-// userId is null for guests, who just see how many people are waiting.
+// What the event page shows: whether you're opted in, the rest of your group once matched,
+// and how many others you could be paired with are waiting. userId is null for guests, who just
+// see how many people are waiting.
 export async function buddyState(eventId, userId, startAt, allDay) {
   const row = userId == null ? null : await findRow.get(eventId, userId);
   const { n } = userId == null ? await countAllWaiting.get(eventId) : await countWaiting.get({ event: eventId, me: userId });
-  let buddy = null;
-  if (row?.buddy_user_id != null) {
-    const u = await db.prepare('SELECT email, first_name, year FROM users WHERE id = ?').get(row.buddy_user_id);
-    buddy = { handle: handleOf(u.email), email: u.email, name: u.first_name, year: u.year };
+  let group = null;
+  if (row?.group_id != null) {
+    const members = await db
+      .prepare(
+        `SELECT u.id, u.email, u.first_name, u.year FROM event_buddies b JOIN users u ON u.id = b.user_id
+         WHERE b.group_id = ? AND b.user_id != ? ORDER BY b.created_at, b.user_id`
+      )
+      .all(row.group_id, userId);
+    group = members.map((u) => ({ id: u.id, handle: handleOf(u.email), email: u.email, name: u.first_name, year: u.year }));
   }
   return {
     optedIn: Boolean(row),
-    buddy,
+    group,
     waitingCount: n,
     meetAt: allDay ? null : new Date(new Date(startAt).getTime() - MEET_MINUTES_BEFORE * 60_000).toISOString(),
   };
