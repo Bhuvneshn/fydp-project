@@ -24,6 +24,8 @@ const TABS = [
 // Event pages and the hosting form have their own actions at the bottom, so the tab bar steps aside.
 const FULL_SCREEN = /^\/events\/.+/;
 
+export const DISCLAIMER = 'UWClubs is a student project. It is not affiliated with or endorsed by the University of Waterloo or WUSA.';
+
 export function ThemeToggle() {
   const { theme, toggle } = useTheme();
   const dark = theme === 'dark';
@@ -182,6 +184,7 @@ export default function Layout() {
       </header>
       <main id="main" className="page">
         <Outlet />
+        {!FULL_SCREEN.test(pathname) && <p className="site-disclaimer">{DISCLAIMER}</p>}
       </main>
       {!FULL_SCREEN.test(pathname) && (
         <nav className="tab-bar" aria-label="Main">
