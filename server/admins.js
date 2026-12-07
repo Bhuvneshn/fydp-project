@@ -4,3 +4,5 @@ const ADMIN_EMAILS = new Set(
 );
 
 export const isAdmin = (email) => ADMIN_EMAILS.has(email);
+
+export const adminEmails = [...ADMIN_EMAILS];
