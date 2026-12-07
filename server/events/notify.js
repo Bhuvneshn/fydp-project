@@ -1,7 +1,10 @@
 // Emails about events: one to each student when they're put in a buddy group, and a reminder
-// about a day before each event a student is going to. Both only go out when email sending is set up.
+// about a day before each event a student is going to. A student who turned on pairing but has
+// nobody yet is told in the reminder, with other events where people are waiting. Both only go
+// out when email sending is set up.
 import { db } from '../db.js';
 import { emailConfigured, sendEmail } from '../email.js';
+import { pairingElsewhere } from './buddies.js';
 
 // Suggested meeting time, before the event starts.
 export const MEET_MINUTES_BEFORE = 10;
@@ -51,7 +54,7 @@ function compose(paragraphs, event) {
   const all = link ? [...paragraphs, `See the event: ${link}`] : paragraphs;
   return {
     text: all.join('\n\n'),
-    html: all.map((p) => `<p>${escape(p)}</p>`).join(''),
+    html: all.map((p) => `<p>${escape(p).replace(/\n/g, '<br>')}</p>`).join(''),
   };
 }
 
@@ -77,6 +80,20 @@ export async function notifyGrouped(eventId, groupId, joinedIds) {
   }
 }
 
+// For a student still waiting for a buddy the day before.
+function noMatchLines(elsewhere) {
+  const lines = ["Nobody else going alone has turned on pairing for this event, so you don't have a buddy group. We'll still pair you if someone does before it starts."];
+  if (elsewhere.length) {
+    const list = elsewhere.map((e) => {
+      const who = e.waiting > 0 ? `${e.waiting} looking for a buddy` : 'a buddy group with room';
+      const link = APP_URL ? ` ${APP_URL}/events/${encodeURIComponent(e.id)}` : '';
+      return `- ${e.title}, ${whenOf({ start_at: e.startAt, all_day: e.allDay })} (${who})${link}`;
+    });
+    lines.push(`Students are looking for a buddy at these events:\n${list.join('\n')}`);
+  }
+  return lines;
+}
+
 // Claims every reminder now due in one statement, so a reminder is never sent twice, then sends
 // them. Returns how many were sent.
 export async function sendReminders(now = new Date()) {
@@ -95,13 +112,15 @@ export async function sendReminders(now = new Date()) {
       const [event, me] = await Promise.all([findEvent.get(eventId), findUser.get(userId)]);
       const row = await db.prepare('SELECT group_id FROM event_buddies WHERE event_id = ? AND user_id = ?').get(eventId, userId);
       const others = row?.group_id ? (await groupOf.all(row.group_id)).filter((u) => u.id !== userId) : [];
+      const pairing = others.length
+        ? [buddyLine(event, others), CONFIRM_NOTE]
+        : row
+          ? noMatchLines(await pairingElsewhere(eventId, userId, now))
+          : [];
       await sendEmail({
         to: me.email,
         subject: `Reminder: ${event.title}`,
-        ...compose(
-          [hi(me), `${event.title} is ${whenOf(event)}, at ${placeOf(event)}.`, ...(others.length ? [buddyLine(event, others), CONFIRM_NOTE] : [])],
-          event
-        ),
+        ...compose([hi(me), `${event.title} is ${whenOf(event)}, at ${placeOf(event)}.`, ...pairing], event),
       });
       sent++;
     } catch (err) {

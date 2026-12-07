@@ -1,6 +1,8 @@
 // Buddy pairing: students going to an event alone opt in and are matched into small buddy groups,
 // first come first served. A new student is paired with whoever has waited longest. If nobody is
-// waiting, they join an existing group with room (up to GROUP_MAX), so nobody is left out.
+// waiting, they join an existing group with room (up to GROUP_MAX), so nobody is left out. If
+// there's nobody at all, the event page and the reminder email point to other events where people
+// are waiting.
 // First-years are only grouped with other first-years, and students who blocked each other are
 // never grouped. Students who ask for it are only grouped with the same gender. Group members see each other's first name and year, and in the 2 days before the
 // event they confirm they're still going. Two members see each other's email once both have.
@@ -15,10 +17,10 @@ export const confirmOpensAt = (startAt) => new Date(new Date(startAt).getTime() 
 
 const handleOf = (email) => email.split('@')[0];
 
-// SQL that's true when students a and b can be in a group together on :event: both first-years
+// SQL that's true when students a and b can be in a group together on event ev: both first-years
 // or neither, the same gender if either asked for that, neither has blocked the other, and neither
 // asked to move away from the other here.
-const compatible = (a, b) => `
+const compatible = (a, b, ev = ':event') => `
   COALESCE((SELECT year = 1 FROM users WHERE id = ${a}), false) = COALESCE((SELECT year = 1 FROM users WHERE id = ${b}), false)
   AND (
     NOT EXISTS (SELECT 1 FROM users x WHERE x.id IN (${a}, ${b}) AND x.same_gender_only)
@@ -30,7 +32,7 @@ const compatible = (a, b) => `
   )
   AND NOT EXISTS (
     SELECT 1 FROM buddy_skips s
-    WHERE s.event_id = :event AND ((s.user_id = ${a} AND s.skipped_id = ${b}) OR (s.user_id = ${b} AND s.skipped_id = ${a}))
+    WHERE s.event_id = ${ev} AND ((s.user_id = ${a} AND s.skipped_id = ${b}) OR (s.user_id = ${b} AND s.skipped_id = ${a}))
   )`;
 
 const findRow = db.prepare('SELECT * FROM event_buddies WHERE event_id = ? AND user_id = ?');
@@ -250,6 +252,54 @@ export async function groupFor(eventId, userId) {
   });
 }
 
+// When nobody here can be paired with you: up to 3 other upcoming events (in the next 2 weeks)
+// where a student you could be grouped with is waiting, or a group you'd fit in has room. Events
+// sharing a category with this one come first, then the soonest. Events you're already pairing
+// on, hosting, or that are full are left out.
+const ELSEWHERE_DAYS = 14;
+const elsewhereQuery = db.prepare(`
+  SELECT * FROM (
+    SELECT e.id, e.title, e.start_at, e.end_at, e.all_day,
+      (SELECT COUNT(*) FROM event_buddies b
+        WHERE b.event_id = e.id AND b.group_id IS NULL AND b.user_id != :me AND ${compatible(':me', 'b.user_id', 'e.id')}) AS waiting,
+      EXISTS (
+        SELECT 1 FROM buddy_groups g WHERE g.event_id = e.id AND ${SIZE} < :max
+          AND NOT EXISTS (SELECT 1 FROM event_buddies m WHERE m.group_id = g.id AND NOT (${compatible(':me', 'm.user_id', 'e.id')}))
+      ) AS has_room,
+      EXISTS (
+        SELECT 1 FROM jsonb_array_elements_text(CAST(e.categories AS jsonb)) c
+        WHERE c IN (SELECT jsonb_array_elements_text(CAST(t.categories AS jsonb)) FROM events t WHERE t.id = :event)
+      ) AS same_kind
+    FROM events e
+    WHERE e.id != :event AND e.start_at > :now AND e.start_at <= :until
+      AND e.host_user_id IS DISTINCT FROM :me
+      AND NOT EXISTS (SELECT 1 FROM event_buddies x WHERE x.event_id = e.id AND x.user_id = :me)
+      AND (e.capacity IS NULL OR e.capacity > (SELECT COUNT(*) FROM event_rsvps r WHERE r.event_id = e.id)
+        OR EXISTS (SELECT 1 FROM event_rsvps r WHERE r.event_id = e.id AND r.user_id = :me))
+  ) x
+  WHERE waiting > 0 OR has_room
+  ORDER BY same_kind DESC, start_at
+  LIMIT 3
+`);
+
+export async function pairingElsewhere(eventId, userId, now = new Date()) {
+  const rows = await elsewhereQuery.all({
+    event: eventId,
+    me: userId,
+    max: GROUP_MAX,
+    now: now.toISOString(),
+    until: new Date(now.getTime() + ELSEWHERE_DAYS * 864e5).toISOString(),
+  });
+  return rows.map((r) => ({
+    id: r.id,
+    title: r.title,
+    startAt: r.start_at,
+    endAt: r.end_at,
+    allDay: Boolean(r.all_day),
+    waiting: Number(r.waiting),
+  }));
+}
+
 // What the event page shows: whether you're opted in and confirmed, the rest of your group once
 // matched, and how many others you could be paired with are waiting. userId is null for guests,
 // who just see how many people are waiting.
@@ -262,6 +312,8 @@ export async function buddyState(eventId, userId, startAt, allDay) {
     confirmOpensAt: confirmOpensAt(startAt).toISOString(),
     group: row?.group_id != null ? await groupFor(eventId, userId) : null,
     waitingCount: n,
+    // Opted in with nobody to pair with yet: where people you could be grouped with are waiting.
+    elsewhere: row && row.group_id == null ? await pairingElsewhere(eventId, userId) : [],
     meetAt: allDay ? null : new Date(new Date(startAt).getTime() - MEET_MINUTES_BEFORE * 60_000).toISOString(),
   };
 }

@@ -184,7 +184,7 @@ To send real emails, use one of:
 - **Gmail (no domain needed).** Turn on 2-Step Verification for the Gmail account, create an app password under Google Account > Security > App passwords, and set `SMTP_USER` (the Gmail address) and `SMTP_PASS` (the app password). Gmail allows about 500 emails a day.
 - **[Resend](https://resend.com).** Verify a sending domain, then set `RESEND_API_KEY` and `EMAIL_FROM` (for example `UWClubs <hello@yourdomain.com>`). Resend's default test sender only delivers to the account owner's own address.
 
-With sending set up, the server also emails both students when they're paired for an event, and sends a reminder about a day before each event a student joined (checked every 15 minutes; `npm run send:reminders` runs it once). Set `APP_URL` to include a link to the event.
+With sending set up, the server also emails both students when they're paired for an event, and sends a reminder about a day before each event a student joined (checked every 15 minutes; `npm run send:reminders` runs it once). Set `APP_URL` to include a link to the event. A student who turned on pairing but still has nobody is told so in that reminder, along with up to 3 other events in the next 2 weeks where students they could be grouped with are waiting. The event page shows the same list.
 
 Then set `REQUIRE_EMAIL_VERIFICATION=true`. The server refuses to start without one of these, since nobody could get a code.
 
