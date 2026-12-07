@@ -2,7 +2,7 @@
 // first come first served. A new student is paired with whoever has waited longest. If nobody is
 // waiting, they join an existing group with room (up to GROUP_MAX), so nobody is left out.
 // First-years are only grouped with other first-years, and students who blocked each other are
-// never grouped. Group members see each other's first name and year, and in the 2 days before the
+// never grouped. Students who ask for it are only grouped with the same gender. Group members see each other's first name and year, and in the 2 days before the
 // event they confirm they're still going. Two members see each other's email once both have.
 import { db } from '../db.js';
 import { MEET_MINUTES_BEFORE, notifyGrouped } from './notify.js';
@@ -16,9 +16,14 @@ export const confirmOpensAt = (startAt) => new Date(new Date(startAt).getTime() 
 const handleOf = (email) => email.split('@')[0];
 
 // SQL that's true when students a and b can be in a group together on :event: both first-years
-// or neither, neither has blocked the other, and neither asked to move away from the other here.
+// or neither, the same gender if either asked for that, neither has blocked the other, and neither
+// asked to move away from the other here.
 const compatible = (a, b) => `
   COALESCE((SELECT year = 1 FROM users WHERE id = ${a}), false) = COALESCE((SELECT year = 1 FROM users WHERE id = ${b}), false)
+  AND (
+    NOT EXISTS (SELECT 1 FROM users x WHERE x.id IN (${a}, ${b}) AND x.same_gender_only)
+    OR (SELECT gender FROM users WHERE id = ${a}) = (SELECT gender FROM users WHERE id = ${b})
+  )
   AND NOT EXISTS (
     SELECT 1 FROM user_blocks k
     WHERE (k.blocker_id = ${a} AND k.blocked_id = ${b}) OR (k.blocker_id = ${b} AND k.blocked_id = ${a})
