@@ -137,13 +137,15 @@ It is enforced server-side on both `/api/auth/register` and `/api/auth/login`; t
 | GET    | `/api/auth/me`           | Current user                                 |
 | POST   | `/api/auth/verify`       | `{ code }` — confirm the emailed one-time code |
 | POST   | `/api/auth/resend-code`  | Issue a new one-time code                    |
-| GET    | `/api/profile`           | Upcoming events you're going to, and your buddies |
-| PUT    | `/api/profile`           | `{ firstName, year, program }` — update your profile |
+| GET    | `/api/profile`           | Upcoming events you're going to, and your buddy groups |
+| PUT    | `/api/profile`           | `{ firstName, year, program, gender, sameGenderOnly }` — update your profile (gender is private) |
+| GET    | `/api/profile/checkins`  | Recent events you joined and haven't said whether you went to |
 | GET    | `/api/profile/interest-options` | Interests to pick from, in groups       |
 | PUT    | `/api/profile/interests` | `{ interests }` — at least 3, or `[]` to skip   |
-| POST   | `/api/reports`           | `{ kind: 'event'\|'buddy', eventId, reason, details }` — report a student-run event or your buddy |
+| POST   | `/api/reports`           | `{ kind: 'event'\|'buddy', eventId, userId, reason, details }` — report a student-run event or someone in your buddy group |
 | GET/PATCH | `/api/reports[/:id]`  | Team only (`ADMIN_EMAILS`): list reports, mark one reviewed |
-| POST   | `/api/blocks`            | `{ eventId }` — block your buddy on that event; you're never paired again |
+| POST   | `/api/blocks`            | `{ eventId, userId }` — block someone in your buddy group; you're never grouped again |
+| GET    | `/api/stats`             | Team only: found / joined / went / met-buddy numbers |
 | GET/DELETE | `/api/blocks[/:userId]` | Students you've blocked; unblock |
 | GET    | `/api/clubs`             | All clubs with active/inactive status (no login needed) |
 | GET    | `/api/clubs/:id`         | Full club profile with upcoming club events (no login needed) |
@@ -157,6 +159,11 @@ It is enforced server-side on both `/api/auth/register` and `/api/auth/login`; t
 | DELETE | `/api/events/:id`        | Host: cancel event                           |
 | POST/DELETE | `/api/events/:id/rsvp` | Join / leave an event                     |
 | POST/DELETE | `/api/events/:id/save` | Save an event for later / unsave it       |
+| POST/DELETE | `/api/events/:id/buddy` | Turn buddy pairing on / off (groups of 2 to 4) |
+| POST   | `/api/events/:id/buddy/swap` | Leave your group and be matched with different people |
+| POST   | `/api/events/:id/buddy/confirm` | In the 2 days before: still going (emails shared once both confirm) |
+| GET/POST | `/api/events/:id/buddy/messages` | Your buddy group's chat |
+| POST   | `/api/events/:id/checkin` | After the event: `{ attended, metBuddy }` |
 | GET    | `/api/teams`             | Open team-finder posts (`?kind=team\|player&sport=`) |
 | GET    | `/api/teams/mine`        | My posts (with requests) and my requests     |
 | POST   | `/api/teams`             | Create a post                                |

@@ -4,6 +4,7 @@ import { request, send } from '../api.js';
 import { useAuth } from '../auth.jsx';
 import CampusMap from '../components/CampusMap.jsx';
 import ReportForm from '../components/ReportForm.jsx';
+import CheckIn from '../components/CheckIn.jsx';
 import { DateBlock, LayerTag } from '../components/EventCard.jsx';
 import { BackIcon, BookmarkIcon, CheckIcon, ExternalIcon, ShareIcon, UsersIcon } from '../components/Icons.jsx';
 import { dateKey, eventStatus, formatEventWhen, formatLongDate, formatTime, formatTimeRange, formatUpdated } from '../eventTime.js';
@@ -96,6 +97,17 @@ export default function EventDetail() {
               {event.extra.virtualUrl && <a className="text-link" href={event.extra.virtualUrl} target="_blank" rel="noreferrer">Join online<ExternalIcon size={14} /></a>}
             </div>
           </section>
+          {event.checkin?.due && (
+            <section className="panel">
+              <CheckIn
+                eventId={event.id}
+                title={event.title}
+                hadGroup={event.checkin.hadGroup}
+                onDone={() => setEvent((e) => ({ ...e, checkin: { ...e.checkin, due: false, answered: true } }))}
+              />
+            </section>
+          )}
+          {event.checkin?.answered && <p className="panel tinted muted small-text">Thanks for letting us know.</p>}
           <BuddyCard event={event} onChange={setEvent} />
         </aside>
 
