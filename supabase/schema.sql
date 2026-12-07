@@ -178,6 +178,27 @@ CREATE TABLE IF NOT EXISTS buddy_messages (
 );
 CREATE INDEX IF NOT EXISTS buddy_messages_group ON buddy_messages(group_id, id);
 
+-- For the team's stats page (see server/stats.js). Neither references events, so the numbers
+-- outlive the events themselves.
+-- Who opened which event page, logged in.
+CREATE TABLE IF NOT EXISTS event_views (
+  event_id   TEXT    NOT NULL,
+  user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  created_at TEXT COLLATE "C" NOT NULL DEFAULT now_iso(),
+  PRIMARY KEY (event_id, user_id)
+);
+-- After an event, students who joined say whether they went, and whether they met their buddy group.
+CREATE TABLE IF NOT EXISTS event_checkins (
+  event_id    TEXT    NOT NULL,
+  user_id     INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  event_title TEXT    NOT NULL,
+  attended    BOOLEAN NOT NULL,
+  had_group   BOOLEAN NOT NULL,
+  met_buddy   BOOLEAN,
+  created_at  TEXT COLLATE "C" NOT NULL DEFAULT now_iso(),
+  PRIMARY KEY (event_id, user_id)
+);
+
 -- People a student asked to be moved away from on one event ("find me a different group").
 -- They aren't grouped together again for that event.
 CREATE TABLE IF NOT EXISTS buddy_skips (
@@ -284,7 +305,7 @@ DECLARE
   p RECORD;
 BEGIN
   FOREACH t IN ARRAY ARRAY['users', 'verification_codes', 'sessions', 'clubs', 'buildings', 'events',
-                           'event_rsvps', 'buddy_groups', 'event_buddies', 'buddy_skips', 'buddy_messages', 'team_posts', 'team_responses', 'user_blocks',
+                           'event_rsvps', 'buddy_groups', 'event_buddies', 'buddy_skips', 'buddy_messages', 'event_views', 'event_checkins', 'team_posts', 'team_responses', 'user_blocks',
                            'reports', 'saved_events', 'club_posters', 'club_poster_codes'] LOOP
     EXECUTE format('ALTER TABLE %I ENABLE ROW LEVEL SECURITY', t);
     FOR p IN SELECT policyname FROM pg_policies WHERE schemaname = 'public' AND tablename = t LOOP

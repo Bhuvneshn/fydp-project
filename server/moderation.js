@@ -3,7 +3,7 @@
 import { Router } from 'express';
 import { db, toId } from './db.js';
 import { requireVerified } from './auth.js';
-import { isAdmin } from './admins.js';
+import { requireAdmin } from './admins.js';
 import { blockBuddy, inMyGroup } from './events/buddies.js';
 
 export const moderationRouter = Router();
@@ -19,12 +19,6 @@ export const REPORT_REASONS = [
 ];
 
 const handleOf = (email) => email.split('@')[0];
-
-async function requireAdmin(req, res, next) {
-  const user = await db.prepare('SELECT email FROM users WHERE id = ?').get(req.session.userId);
-  if (!user || !isAdmin(user.email)) return res.status(403).json({ error: 'Only the UWClubs team can see reports.' });
-  next();
-}
 
 moderationRouter.get('/reports/reasons', (req, res) => res.json({ reasons: REPORT_REASONS }));
 
