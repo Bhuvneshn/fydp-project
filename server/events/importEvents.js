@@ -1,6 +1,8 @@
 // Imports upcoming events from all sources into the `events` table.
 // Usage: npm run import:events
 import { db } from '../db.js';
+import { adminEmails } from '../admins.js';
+import { sendEmail } from '../email.js';
 import { importBuildings } from './importBuildings.js';
 import { loadBuildings, resolveBuilding } from './locate.js';
 import { fetchWusaEvents } from './sources/wusa.js';
@@ -69,13 +71,24 @@ export async function importEvents(sourceNames = Object.keys(SOURCES)) {
     to: new Date(today.getTime() + DAYS_AHEAD * 864e5).toISOString().slice(0, 10),
   };
 
+  const empty = [];
   for (const name of sourceNames) {
     const importedAt = new Date().toISOString();
+    const { n: upcoming } = await db
+      .prepare('SELECT COUNT(*) AS n FROM events WHERE source = ? AND start_at >= ?')
+      .get(name, importedAt);
     let result;
     try {
       result = await SOURCES[name](range);
     } catch (err) {
       console.error(`${name}: failed (${err.message}); keeping existing events.`);
+      continue;
+    }
+
+    // A source that had upcoming events and now lists none has most likely changed its format.
+    if (result.events.length === 0 && upcoming > 0) {
+      console.error(`${name}: returned no events but ${upcoming} upcoming are stored; keeping them.`);
+      empty.push({ name, upcoming });
       continue;
     }
 
@@ -97,6 +110,22 @@ export async function importEvents(sourceNames = Object.keys(SOURCES)) {
 
   const cutoff = new Date(Date.now() - KEEP_PAST_DAYS * 864e5).toISOString();
   await db.prepare('DELETE FROM events WHERE COALESCE(end_at, start_at) < ?').run(cutoff);
+
+  if (empty.length) await alertAdmins(empty);
+  return { empty: empty.map((e) => e.name) };
+}
+
+async function alertAdmins(empty) {
+  const lines = empty.map((e) => `- ${e.name}: 0 events returned, kept ${e.upcoming} upcoming event${e.upcoming === 1 ? "" : "s"}`);
+  const text = `The event import found sources that returned nothing:\n\n${lines.join('\n')}\n\n` +
+    `The existing events were kept. The source may have changed its format, so check the importer in server/events/sources/.`;
+  for (const to of adminEmails) {
+    try {
+      await sendEmail({ to, subject: `UWClubs import: ${empty.map((e) => e.name).join(', ')} returned no events`, text });
+    } catch (err) {
+      console.error(`Could not email ${to}: ${err.message}`);
+    }
+  }
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
