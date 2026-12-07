@@ -1,10 +1,10 @@
-// Reporting and blocking. Students can report a student-run event or their buddy, and block
-// their buddy so they're never paired again. The team reviews reports on /reports.
+// Reporting and blocking. Students can report a student-run event or someone in their buddy
+// group, and block them so they're never grouped again. The team reviews reports on /reports.
 import { Router } from 'express';
 import { db, toId } from './db.js';
 import { requireVerified } from './auth.js';
 import { isAdmin } from './admins.js';
-import { blockBuddy } from './events/buddies.js';
+import { blockBuddy, inMyGroup } from './events/buddies.js';
 
 export const moderationRouter = Router();
 moderationRouter.use(['/reports', '/blocks'], requireVerified);
@@ -28,8 +28,8 @@ async function requireAdmin(req, res, next) {
 
 moderationRouter.get('/reports/reasons', (req, res) => res.json({ reasons: REPORT_REASONS }));
 
-// { kind: 'event' | 'buddy', eventId, reason, details }. For a buddy, the server works out who
-// that is, so students can only report someone they were actually paired with.
+// { kind: 'event' | 'buddy', eventId, userId, reason, details }. For a buddy, userId must be in
+// your buddy group for that event, so students can only report someone they were grouped with.
 moderationRouter.post('/reports', async (req, res) => {
   const userId = req.session.userId;
   const { kind } = req.body;
@@ -47,13 +47,11 @@ moderationRouter.post('/reports', async (req, res) => {
     if (event.source !== 'student') return res.status(400).json({ error: 'Only student-run events can be reported here.' });
     if (event.host_user_id === userId) return res.status(400).json({ error: "You can't report your own event." });
   } else {
-    reported = await db
-      .prepare(
-        `SELECT u.id, u.email FROM event_buddies b JOIN users u ON u.id = b.buddy_user_id
-         WHERE b.event_id = ? AND b.user_id = ?`
-      )
-      .get(event.id, userId);
-    if (!reported) return res.status(400).json({ error: "You don't have a buddy for this event." });
+    const otherId = toId(req.body.userId);
+    if (otherId == null || !(await inMyGroup(event.id, userId, otherId))) {
+      return res.status(400).json({ error: "They aren't in your buddy group for this event." });
+    }
+    reported = await db.prepare('SELECT id, email FROM users WHERE id = ?').get(otherId);
   }
 
   const duplicate = await db
@@ -73,10 +71,11 @@ moderationRouter.post('/reports', async (req, res) => {
   res.status(201).json({ ok: true });
 });
 
-// Block your buddy on an event. { eventId }
+// Block someone in your buddy group on an event. { eventId, userId }
 moderationRouter.post('/blocks', async (req, res) => {
-  const blockedId = await blockBuddy(String(req.body.eventId ?? ''), req.session.userId);
-  if (blockedId == null) return res.status(400).json({ error: "You don't have a buddy for this event." });
+  const blockedId = toId(req.body.userId);
+  const ok = blockedId != null && (await blockBuddy(String(req.body.eventId ?? ''), req.session.userId, blockedId));
+  if (!ok) return res.status(400).json({ error: "They aren't in your buddy group for this event." });
   res.status(201).json({ ok: true });
 });
 

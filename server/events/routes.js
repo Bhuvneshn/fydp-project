@@ -215,7 +215,7 @@ eventsRouter.post('/:id/rsvp', async (req, res) => {
   res.json({ event: toEvent(await findEvent(req.params.id, userId), { userId }) });
 });
 
-// Leaving also turns off buddy pairing, which frees your buddy for someone else.
+// Leaving also turns off buddy pairing and takes you out of your buddy group.
 eventsRouter.delete('/:id/rsvp', async (req, res) => {
   const userId = req.session.userId;
   const row = await findEvent(req.params.id, userId);

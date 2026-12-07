@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
 import { request } from '../api.js';
 
-// Report a student-run event (kind 'event') or your buddy for it (kind 'buddy').
-export default function ReportForm({ kind, eventId, onClose }) {
+// Report a student-run event (kind 'event') or someone in your buddy group for it (kind 'buddy',
+// with their userId and name).
+export default function ReportForm({ kind, eventId, userId, name, onClose }) {
   const [reasons, setReasons] = useState([]);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -17,7 +18,7 @@ export default function ReportForm({ kind, eventId, onClose }) {
     setBusy(true);
     setError('');
     try {
-      await request('/api/reports', { kind, eventId, ...Object.fromEntries(new FormData(e.currentTarget)) });
+      await request('/api/reports', { kind, eventId, userId, ...Object.fromEntries(new FormData(e.currentTarget)) });
       setSent(true);
     } catch (err) {
       setError(err.message);
@@ -38,7 +39,7 @@ export default function ReportForm({ kind, eventId, onClose }) {
 
   return (
     <form className="report-form form" onSubmit={submit}>
-      <label className="field"><span>{kind === 'buddy' ? 'What happened with your buddy?' : "What's wrong with this event?"}</span>
+      <label className="field"><span>{kind === 'buddy' ? `What happened with ${name}?` : "What's wrong with this event?"}</span>
         <select name="reason" required defaultValue="">
           <option value="" disabled>Choose a reason</option>
           {reasons.map((r) => <option key={r}>{r}</option>)}
