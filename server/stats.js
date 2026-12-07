@@ -40,7 +40,34 @@ statsRouter.get('/', async (req, res) => {
        FROM event_checkins GROUP BY event_id, event_title ORDER BY last_at DESC LIMIT 20`
     )
     .all();
+  // Spot checks from the last 7 days: totals, and the ones that need a look.
+  const since = new Date(Date.now() - 7 * 864e5).toISOString();
+  const spot = await db
+    .prepare(`SELECT COUNT(*) AS checked, COUNT(*) FILTER (WHERE status = 'ok') AS ok, MAX(checked_at) AS last_at FROM event_spot_checks WHERE checked_at >= ?`)
+    .get(since);
+  const spotProblems = await db
+    .prepare(
+      `SELECT c.*, EXISTS (SELECT 1 FROM events e WHERE e.id = c.event_id) AS still_listed FROM event_spot_checks c
+       WHERE c.checked_at >= ? AND c.status <> 'ok' ORDER BY c.checked_at DESC LIMIT 30`
+    )
+    .all(since);
   res.json({
+    spotCheck: {
+      checked: n(spot.checked),
+      ok: n(spot.ok),
+      lastAt: spot.last_at,
+      problems: spotProblems.map((p) => ({
+        id: p.id,
+        eventId: p.event_id,
+        title: p.event_title,
+        source: p.source,
+        url: p.url,
+        status: p.status,
+        detail: p.detail,
+        checkedAt: p.checked_at,
+        stillListed: p.still_listed,
+      })),
+    },
     funnel: [
       { key: 'signed_up', label: 'Signed up', count: n(s.signed_up) },
       { key: 'found', label: 'Opened an event page', count: n(s.found) },
