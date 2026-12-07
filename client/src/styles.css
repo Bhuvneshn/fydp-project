@@ -108,6 +108,8 @@ a { color: inherit; }
 h1, h2, h3 { margin: 0; }
 p { margin: 0; }
 .muted { color: var(--muted); }
+.site-disclaimer { margin-top: 48px; font-size: 0.78rem; color: var(--muted); text-align: center; }
+.auth-pitch .site-disclaimer { margin-top: 24px; text-align: left; }
 .small { font-size: 0.82rem; }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 .error { margin: 0; padding: 10px 12px; font-size: 0.9rem; color: var(--error); background: var(--error-bg); border-radius: 10px; }

@@ -1,6 +1,6 @@
 import { Link } from 'react-router';
 import { CheckIcon } from './Icons.jsx';
-import { ThemeToggle } from './Layout.jsx';
+import { DISCLAIMER, ThemeToggle } from './Layout.jsx';
 
 const BENEFITS = [
   'Campus, WUSA and Warriors events on one map',
@@ -30,6 +30,7 @@ export default function AuthLayout({ children }) {
             ))}
           </ul>
           <p className="muted">Only @uwaterloo.ca accounts can join, so everyone here is a fellow student.</p>
+          <p className="site-disclaimer">{DISCLAIMER}</p>
         </section>
       </main>
     </>
