@@ -354,6 +354,10 @@ code { padding: 1px 6px; font-size: 0.88em; background: var(--surface); border-r
 .small-search input { font-size: 0.95rem; }
 .filters .check { display: flex; align-items: center; gap: 10px; min-height: 36px; font-size: 0.875rem; font-weight: 500; color: var(--ink); cursor: pointer; }
 .filters .check input { width: 18px; height: 18px; margin: 0; accent-color: var(--primary); }
+.private-pairing { border: 0; padding: 0; margin: 0; min-width: 0; display: flex; flex-direction: column; gap: 10px; }
+.private-pairing legend { font-weight: 600; font-size: 0.875rem; margin-bottom: 8px; padding: 0; }
+.form .check { display: flex; align-items: center; gap: 10px; font-size: 0.875rem; cursor: pointer; }
+.form .check input { width: 18px; height: 18px; margin: 0; flex-shrink: 0; accent-color: var(--primary); }
 .filters .row { display: flex; gap: 8px; }
 @media (max-width: 800px) {
   .clubs-layout { grid-template-columns: minmax(0, 1fr); gap: 12px; }
