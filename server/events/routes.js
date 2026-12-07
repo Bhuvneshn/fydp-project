@@ -74,7 +74,11 @@ export function toEvent(row, { full = false, userId } = {}) {
     going: Boolean(row.going),
     saved: Boolean(row.saved),
   };
-  if (full) event.description = row.description;
+  if (full) {
+    event.description = row.description;
+    // When we last fetched it from its source; student-run events don't have one.
+    event.updatedAt = row.source === 'student' ? null : row.imported_at;
+  }
   return event;
 }
 

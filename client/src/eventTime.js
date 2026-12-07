@@ -90,3 +90,14 @@ export function formatRelativeStart(event, now = new Date()) {
   if (dateKey(start) === dateKey(now.getTime() + 864e5)) return `Tomorrow ${at}`;
   return formatCardWhen(event);
 }
+
+// "just now", "5 min ago", "3 hours ago", "yesterday", or "on Nov 4"
+export function formatUpdated(iso, now = new Date()) {
+  const mins = Math.round((now - new Date(iso)) / 60000);
+  if (mins < 2) return 'just now';
+  if (mins < 60) return `${mins} min ago`;
+  const hours = Math.round(mins / 60);
+  if (hours < 24) return `${hours} hour${hours === 1 ? '' : 's'} ago`;
+  if (dateKey(iso) === dateKey(now.getTime() - 864e5)) return 'yesterday';
+  return `on ${formatDay(iso)}`;
+}

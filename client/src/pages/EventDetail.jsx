@@ -6,7 +6,7 @@ import CampusMap from '../components/CampusMap.jsx';
 import ReportForm from '../components/ReportForm.jsx';
 import { DateBlock, LayerTag } from '../components/EventCard.jsx';
 import { BackIcon, BookmarkIcon, CheckIcon, ExternalIcon, ShareIcon, UsersIcon } from '../components/Icons.jsx';
-import { dateKey, eventStatus, formatEventWhen, formatLongDate, formatTime, formatTimeRange } from '../eventTime.js';
+import { dateKey, eventStatus, formatEventWhen, formatLongDate, formatTime, formatTimeRange, formatUpdated } from '../eventTime.js';
 import { yearLabel } from '../profile.js';
 
 export default function EventDetail() {
@@ -78,6 +78,7 @@ export default function EventDetail() {
               </span>
             </div>
             <Rsvp event={event} onChange={setEvent} />
+            {event.updatedAt && <p className="muted small">Checked against {event.sourceLabel} {formatUpdated(event.updatedAt)}</p>}
             <div className="source-links">
               {event.url && (
                 <a className="text-link" href={event.url} target="_blank" rel="noreferrer">
