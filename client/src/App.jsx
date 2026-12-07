@@ -1,5 +1,5 @@
 import { Suspense, lazy } from 'react';
-import { Navigate, Route, Routes } from 'react-router';
+import { Navigate, Route, Routes, useLocation } from 'react-router';
 import { useAuth } from './auth.jsx';
 import Layout from './components/Layout.jsx';
 import AuthLayout from './components/AuthLayout.jsx';
@@ -21,17 +21,20 @@ import Search from './pages/Search.jsx';
 
 const HOME = '/events';
 
-// Redirects based on login + verification state. `need` is what the route requires.
+// Redirects based on login + verification state. `need` is what the route requires:
+// 'browse' pages are open to guests too.
 function Guard({ need, children }) {
   const { loading, user, needsVerification } = useAuth();
+  const location = useLocation();
   if (loading) return null;
 
-  if (need === 'guest') return user ? <Navigate to={HOME} replace /> : children;
-  if (!user) return <Navigate to="/login" replace />;
+  // After logging in, go back to the page that asked for it.
+  if (need === 'guest') return user ? <Navigate to={location.state?.from ?? HOME} replace /> : children;
+  if (!user) return need === 'browse' ? children : <Navigate to="/login" state={{ from: location.pathname }} replace />;
   if (need === 'unverified') return needsVerification ? children : <Navigate to={HOME} replace />;
   if (needsVerification) return <Navigate to="/verify" replace />;
   // New students pick interests (or skip) before anything else.
-  if (need === 'user' && user.interests == null) return <Navigate to="/interests" replace />;
+  if ((need === 'user' || need === 'browse') && user.interests == null) return <Navigate to="/interests" replace />;
   return children;
 }
 
@@ -61,13 +64,16 @@ export default function App() {
       <Route path="/register" element={<Guard need="guest">{centered(<Register />)}</Guard>} />
       <Route path="/verify" element={<Guard need="unverified">{centered(<Verify />)}</Guard>} />
       <Route path="/interests" element={<Guard need="interests">{centered(<Interests />)}</Guard>} />
-      <Route element={<Guard need="user"><Layout /></Guard>}>
-        <Route path="/dashboard" element={<Dashboard />} />
+      {/* Anyone can browse events and clubs; the rest needs an account. */}
+      <Route element={<Guard need="browse"><Layout /></Guard>}>
         <Route path="/clubs" element={<Clubs />} />
         <Route path="/clubs/:id" element={<ClubDetail />} />
         <Route path="/events" element={<Suspense fallback={null}><Events /></Suspense>} />
-        <Route path="/events/new" element={<Suspense fallback={null}><HostEvent /></Suspense>} />
         <Route path="/events/:id" element={<Suspense fallback={null}><EventDetail /></Suspense>} />
+      </Route>
+      <Route element={<Guard need="user"><Layout /></Guard>}>
+        <Route path="/dashboard" element={<Dashboard />} />
+        <Route path="/events/new" element={<Suspense fallback={null}><HostEvent /></Suspense>} />
         <Route path="/intramurals" element={<Intramurals />} />
         <Route path="/profile" element={<Profile />} />
         <Route path="/reports" element={<Reports />} />

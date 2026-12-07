@@ -49,6 +49,13 @@ export async function requireVerified(req, res, next) {
   next();
 }
 
+// For pages anyone can read: guests get through with no user, signed-in students still need
+// to be verified like everywhere else.
+export function allowGuests(req, res, next) {
+  if (!req.session.userId) return next();
+  return requireVerified(req, res, next);
+}
+
 // Sends the code, or answers with why it couldn't be sent. Returns whether it was sent.
 async function sendCode(user, res) {
   try {
