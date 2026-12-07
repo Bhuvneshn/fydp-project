@@ -10,13 +10,17 @@ export const GROUP_MAX = 4;
 
 const handleOf = (email) => email.split('@')[0];
 
-// SQL that's true when students a and b can be in a group together: both first-years or neither,
-// and neither has blocked the other.
+// SQL that's true when students a and b can be in a group together on :event: both first-years
+// or neither, neither has blocked the other, and neither asked to move away from the other here.
 const compatible = (a, b) => `
   COALESCE((SELECT year = 1 FROM users WHERE id = ${a}), false) = COALESCE((SELECT year = 1 FROM users WHERE id = ${b}), false)
   AND NOT EXISTS (
     SELECT 1 FROM user_blocks k
     WHERE (k.blocker_id = ${a} AND k.blocked_id = ${b}) OR (k.blocker_id = ${b} AND k.blocked_id = ${a})
+  )
+  AND NOT EXISTS (
+    SELECT 1 FROM buddy_skips s
+    WHERE s.event_id = :event AND ((s.user_id = ${a} AND s.skipped_id = ${b}) OR (s.user_id = ${b} AND s.skipped_id = ${a}))
   )`;
 
 const findRow = db.prepare('SELECT * FROM event_buddies WHERE event_id = ? AND user_id = ?');
@@ -108,6 +112,24 @@ export function optOut(eventId, userId) {
     // Remove the row first, so the people left behind can't be matched with you again.
     const row = await db.prepare('DELETE FROM event_buddies WHERE event_id = ? AND user_id = ? RETURNING group_id').get(eventId, userId);
     if (row?.group_id != null) await afterLeaving(eventId, row.group_id, made);
+  });
+}
+
+// "Find me a different group": you leave your group and are matched again, never with the
+// people you just left (for this event). Returns false if you weren't in a group.
+export function swapGroup(eventId, userId) {
+  return inTransaction(eventId, async (made) => {
+    const row = await findRow.get(eventId, userId);
+    if (row?.group_id == null) return false;
+    await db
+      .prepare(
+        `INSERT INTO buddy_skips (event_id, user_id, skipped_id)
+         SELECT ?, ?, user_id FROM event_buddies WHERE group_id = ? AND user_id != ? ON CONFLICT DO NOTHING`
+      )
+      .run(eventId, userId, row.group_id, userId);
+    await leaveGroup(eventId, userId, made);
+    await match(eventId, userId, made);
+    return true;
   });
 }
 
