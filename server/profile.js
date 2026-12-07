@@ -39,7 +39,8 @@ profileRouter.get('/', async (req, res) => {
     .all(params);
   const buddies = await db
     .prepare(
-      `SELECT e.*, u.email AS buddy_email, u.first_name AS buddy_first_name, u.year AS buddy_year
+      `SELECT e.*, u.email AS buddy_email, u.first_name AS buddy_first_name, u.year AS buddy_year,
+              me.confirmed_at IS NOT NULL AND o.confirmed_at IS NOT NULL AS shared
        FROM event_buddies me JOIN events e ON e.id = me.event_id
        JOIN event_buddies o ON o.group_id = me.group_id AND o.user_id != me.user_id
        JOIN users u ON u.id = o.user_id
@@ -61,7 +62,13 @@ profileRouter.get('/', async (req, res) => {
     buddies: Object.values(
       buddies.reduce((byEvent, r) => {
         byEvent[r.id] ??= { event: eventSummary(r), buddies: [] };
-        byEvent[r.id].buddies.push({ handle: handleOf(r.buddy_email), email: r.buddy_email, name: r.buddy_first_name, year: r.buddy_year });
+        // Emails only once you've both confirmed you're still going.
+        byEvent[r.id].buddies.push({
+          handle: r.shared ? handleOf(r.buddy_email) : null,
+          email: r.shared ? r.buddy_email : null,
+          name: r.buddy_first_name,
+          year: r.buddy_year,
+        });
         return byEvent;
       }, {})
     ),

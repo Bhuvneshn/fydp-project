@@ -15,7 +15,6 @@ const whenFmt = new Intl.DateTimeFormat('en-CA', {
 const timeFmt = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Toronto', hour: 'numeric', minute: '2-digit' });
 const dayFmt = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Toronto', weekday: 'long', month: 'long', day: 'numeric' });
 
-const nameOf = (u) => u.first_name ?? u.email.split('@')[0];
 const escape = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const placeOf = (e) => e.building_name ?? e.location ?? 'the venue';
 const whenOf = (e) => (e.all_day ? `${dayFmt.format(new Date(e.start_at))}, all day` : whenFmt.format(new Date(e.start_at)));
@@ -32,10 +31,15 @@ const groupOf = db.prepare(
    WHERE b.group_id = ? ORDER BY b.created_at, b.user_id`
 );
 
-const listNames = (people, { emails = true } = {}) => {
-  const names = people.map((u) => (emails ? `${nameOf(u)} (${u.email})` : nameOf(u)));
+// First names only: emails are shared on the event page once buddies confirm they're going.
+const nameOf = (u) => u.first_name ?? 'a student';
+const hi = (u) => (u.first_name ? `Hi ${u.first_name},` : 'Hi,');
+const listNames = (people) => {
+  const names = people.map(nameOf);
   return names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0];
 };
+
+const CONFIRM_NOTE = "In the 2 days before the event, confirm on the event page that you're still going. You'll see each other's emails once you've both confirmed.";
 
 function buddyLine(event, others) {
   const meet = event.all_day ? '' : ` Meet outside ${placeOf(event)} at ${meetAt(event)}.`;
@@ -67,8 +71,8 @@ export async function notifyGrouped(eventId, groupId, joinedIds) {
       to: me.email,
       ...(joined
         ? { subject: `You have ${others.length > 1 ? 'buddies' : 'a buddy'} for ${event.title}` }
-        : { subject: `${listNames(newcomers, { emails: false })} joined your buddy group for ${event.title}` }),
-      ...compose([`Hi ${nameOf(me)},`, `${buddyLine(event, others)} Say hi before the event so you can find each other.`, about], event),
+        : { subject: `${listNames(newcomers)} joined your buddy group for ${event.title}` }),
+      ...compose([hi(me), buddyLine(event, others), CONFIRM_NOTE, about], event),
     });
   }
 }
@@ -95,7 +99,7 @@ export async function sendReminders(now = new Date()) {
         to: me.email,
         subject: `Reminder: ${event.title}`,
         ...compose(
-          [`Hi ${nameOf(me)},`, `${event.title} is ${whenOf(event)}, at ${placeOf(event)}.`, ...(others.length ? [buddyLine(event, others)] : [])],
+          [hi(me), `${event.title} is ${whenOf(event)}, at ${placeOf(event)}.`, ...(others.length ? [buddyLine(event, others), CONFIRM_NOTE] : [])],
           event
         ),
       });
