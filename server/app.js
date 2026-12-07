@@ -1,7 +1,7 @@
 import express from 'express';
 import session from 'express-session';
 import { existsSync, readFileSync } from 'node:fs';
-import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { authRouter } from './auth.js';
 import { PostgresSessionStore } from './sessionStore.js';
 import { clubsRouter } from './clubs/routes.js';
@@ -64,10 +64,19 @@ app.use('/api', (err, req, res, next) => {
   res.status(err.status ?? 500).json({ error: 'Something went wrong on the server. Try again in a moment.' });
 });
 
-// The built React app is in public/. On Vercel the CDN serves those files; here Express does.
+// The built React app is in public/, and Express serves it, on Vercel too: Vercel's CDN only
+// picks up files that are in the repo before the build, and public/ is made by the build.
+// Written as new URL(...) so Vercel's file tracing bundles the whole folder into the function.
 // Any other path is a page of the app, so it gets index.html. In development Vite serves it all.
-const publicDir = path.resolve(import.meta.dirname, '../public');
-app.use(express.static(publicDir));
+const publicDir = fileURLToPath(new URL('../public', import.meta.url));
+app.use(
+  express.static(publicDir, {
+    // Files in assets/ have a content hash in their names, so browsers and the CDN can keep them.
+    setHeaders(res, filePath) {
+      if (/[\\/]assets[\\/]/.test(filePath)) res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+    },
+  })
+);
 const indexHtml = new URL('../public/index.html', import.meta.url);
 app.get('/{*splat}', (req, res) => {
   if (!existsSync(indexHtml)) return res.status(404).send('Run npm run build first.');
