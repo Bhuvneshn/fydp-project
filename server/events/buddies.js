@@ -98,9 +98,12 @@ export async function blockBuddy(eventId, userId) {
 
 // What the event page shows: whether you're opted in, your buddy once matched,
 // and how many others you could be paired with are waiting for one.
+const countAllWaiting = db.prepare('SELECT COUNT(*) AS n FROM event_buddies WHERE event_id = ? AND buddy_user_id IS NULL');
+
+// userId is null for guests, who just see how many people are waiting.
 export async function buddyState(eventId, userId, startAt, allDay) {
-  const row = await findRow.get(eventId, userId);
-  const { n } = await countWaiting.get({ event: eventId, me: userId });
+  const row = userId == null ? null : await findRow.get(eventId, userId);
+  const { n } = userId == null ? await countAllWaiting.get(eventId) : await countWaiting.get({ event: eventId, me: userId });
   let buddy = null;
   if (row?.buddy_user_id != null) {
     const u = await db.prepare('SELECT email, first_name, year FROM users WHERE id = ?').get(row.buddy_user_id);

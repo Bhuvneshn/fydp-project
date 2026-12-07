@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { request } from '../api.js';
+import { useAuth } from '../auth.jsx';
 import CampusMap from '../components/CampusMap.jsx';
 import EventCard from '../components/EventCard.jsx';
 import WeekView from '../components/WeekView.jsx';
@@ -112,6 +113,7 @@ function dayGroups(rows, now, userPos) {
 }
 
 export default function Events() {
+  const { user } = useAuth();
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
   const [selected, setSelected] = useState(null);
@@ -123,7 +125,7 @@ export default function Events() {
     when: params.get('when') ?? 'all',
     hidden: params.getAll('hide'),
     q: params.get('q') ?? '',
-    going: params.get('going') === '1',
+    going: Boolean(user) && params.get('going') === '1',
     view: params.get('view') === 'week' ? 'week' : 'map',
     quick: QUICK.filter((f) => params.get(f.key) === '1').map((f) => f.key),
   };
@@ -240,15 +242,17 @@ export default function Events() {
               {w.label}
             </button>
           ))}
-          <button
-            type="button"
-            className="chip"
-            aria-pressed={filters.going}
-            onClick={() => setParam('going', filters.going ? '' : '1')}
-          >
-            Going
-            <span className="count">{goingCount}</span>
-          </button>
+          {user && (
+            <button
+              type="button"
+              className="chip"
+              aria-pressed={filters.going}
+              onClick={() => setParam('going', filters.going ? '' : '1')}
+            >
+              Going
+              <span className="count">{goingCount}</span>
+            </button>
+          )}
         </div>
         <div className="chip-row" role="group" aria-label="Quick filters">
           {QUICK.map((f) => {

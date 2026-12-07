@@ -138,8 +138,20 @@ function AccountMenu() {
   );
 }
 
+// Guests browsing events and clubs get log in and sign up instead of the account actions.
+function GuestActions() {
+  const { pathname } = useLocation();
+  return (
+    <>
+      <Link to="/login" state={{ from: pathname }} className="btn btn-secondary btn-pill">Log in</Link>
+      <Link to="/register" className="btn btn-primary btn-pill">Sign up</Link>
+    </>
+  );
+}
+
 export default function Layout() {
   const { pathname } = useLocation();
+  const { user } = useAuth();
   return (
     <>
       <header className="site-header">
@@ -152,12 +164,18 @@ export default function Layout() {
           </nav>
           <div className="header-actions">
             <ThemeToggle />
-            <FeedbackButton />
-            <Link to="/events/new" className="btn btn-primary btn-pill host-btn">
-              <PlusIcon size={16} />
-              <span>Host event</span>
-            </Link>
-            <AccountMenu />
+            {user ? (
+              <>
+                <FeedbackButton />
+                <Link to="/events/new" className="btn btn-primary btn-pill host-btn">
+                  <PlusIcon size={16} />
+                  <span>Host event</span>
+                </Link>
+                <AccountMenu />
+              </>
+            ) : (
+              <GuestActions />
+            )}
           </div>
         </div>
       </header>

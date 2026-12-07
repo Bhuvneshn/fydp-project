@@ -27,6 +27,7 @@ export default function Login() {
         <button type="submit" className="btn btn-primary btn-lg btn-block" disabled={pending}>{pending ? 'Logging in…' : 'Log in'}</button>
       </form>
       <p className="auth-alt">No account? <Link to="/register">Create one</Link></p>
+      <p className="auth-alt"><Link to="/events">Browse events</Link> without an account</p>
     </div>
   );
 }
