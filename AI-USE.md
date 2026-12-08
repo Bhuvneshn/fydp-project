@@ -6,7 +6,7 @@ How team Off the Board uses generative AI on UWClubs, per §11 of the SE 390 cou
 
 | Tool                    | Model           | Used for                                                                                                        |
 | ----------------------- | --------------- | --------------------------------------------------------------------------------------------------------------- |
-| Claude Code (Anthropic) | Claude Opus 5.5 | Brainstorming features and the initial UX flows; project scaffolding; first drafts of features; help with setup; |
+| Claude Code (Anthropic) | Claude Opus 5.5 | Brainstorming features and the initial UX flows; project scaffolding; first drafts of features; help with setup |
 | Claude (Anthropic)      | Claude Opus 5.5 | Formatting and designing our MP2 and MP3 slideshows                                                                      |
 
 ## What we use it for
