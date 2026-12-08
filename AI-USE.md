@@ -6,15 +6,15 @@ How team Off the Board uses generative AI on UWClubs, per §11 of the SE 390 cou
 
 | Tool                    | Model           | Used for                                                                                                        |
 | ----------------------- | --------------- | --------------------------------------------------------------------------------------------------------------- |
-| Claude Code (Anthropic) | Claude Opus 5.5 | Brainstorming features and the initial UX flows; project scaffolding; first drafts of features; help with setup |
-| Claude (Anthropic)      | Claude Opus 5.5 | Formatting and designing our MP2 slideshow                                                                      |
+| Claude Code (Anthropic) | Claude Opus 5.5 | Brainstorming features and the initial UX flows; project scaffolding; first drafts of features; help with setup; |
+| Claude (Anthropic)      | Claude Opus 5.5 | Formatting and designing our MP2 and MP3 slideshows                                                                      |
 
 ## What we use it for
 
 - **Brainstorming:** feature ideas and the first UX flows for the site (events map, hosting and joining events, intramural team matching, clubs directory).
 - **Scaffolding and feature drafts:** the initial React + Express project, and first drafts of features such as the campus event importers, the map, the clubs directory and the intramural team finder. A team member then reviews, tests and revises each draft.
 - **Setup:** configuration and environment setup, and help with moving from SQLite to Postgres on Supabase.
-- **Slides:** formatting and visual design of the MP2 slideshow. The team wrote the content and chose the results to present.
+- **Slides:** formatting and visual design of the MP2 and MP3 slideshows. The team wrote the content and chose the results to present.
 
 ## What we keep human
 
